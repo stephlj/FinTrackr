@@ -144,31 +144,28 @@ class TestDBIntegrations(unittest.TestCase):
                 dbconn.execute_scalar(q,(date(year=2022,month=2,day=2),)))
 
         # Duplicates are allowed up to the number in the input, for a particular account
-        trans2 = [Transaction(posted_date=date(year=2024,month=4,day=4), amount=Decimal('40.40'), description="Bus"), 
+        trans = [Transaction(posted_date=date(year=2024,month=4,day=4), amount=Decimal('40.40'), description="Bus"), 
                     Transaction(posted_date=date(year=2024,month=4,day=4), amount=Decimal('40.40'), description="Bus")]
-        path_to_fake_csv2 = "fake_csv_path2"
-        self.assertEqual(len(trans2),self.dl.add_transactions(source_info=accnt_name, trans_list=trans2, path_to_source_file=path_to_fake_csv2))
+        path_to_fake_csv = "fake_csv_path2"
+        self.assertEqual(len(trans),self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv))
 
         # Allow partial overlap with already loaded transactions
-        trans3 = [Transaction(posted_date=date(year=2024,month=4,day=4), amount=Decimal('40.40'), description="Bus"), 
+        trans = [Transaction(posted_date=date(year=2024,month=4,day=4), amount=Decimal('40.40'), description="Bus"), 
                     Transaction(posted_date=date(year=2024,month=4,day=4), amount=Decimal('40.40'), description="Bus"),
                     Transaction(posted_date=date(year=2024,month=4,day=5), amount=Decimal('40.40'), description="Bus"),
                     Transaction(posted_date=date(year=2024,month=4,day=5), amount=Decimal('4.50'), description="NotBus")]
-        path_to_fake_csv3 = "fake_csv_path3"
-        self.assertEqual(2,self.dl.add_transactions(source_info=accnt_name, trans_list=trans3, path_to_source_file=path_to_fake_csv3))
+        path_to_fake_csv = "fake_csv_path3"
+        self.assertEqual(2,self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv))
         with FinDB(user=self.params["user"],pw=self.params["user_pw"],db_name=self.params["test_db_name"]) as dbconn:
             self.assertEqual(2, 
-                dbconn.execute_scalar("SELECT posted_date, amount, desription, COUNT(*) FROM transactions WHERE posted_date=%s AND amount=%s AND description=%s GROUP BY description;",
-                                      (date(year=2024,month=4,day=4), Decimal('-1111.22'), 'Bus')))
+                dbconn.execute_scalar("SELECT COUNT(*) FROM transactions WHERE posted_date=%s AND amount=%s AND description=%s;",
+                                      (date(year=2024,month=4,day=4), Decimal('40.40'), 'Bus')))
         
         # Allow duplicates with a different sign on amount (e.g. a return)
-        trans4 = [Transaction(posted_date=date(year=2022,month=2,day=2), amount=Decimal('-222.20'), description="return0"), 
-                    Transaction(posted_date=date(year=2022,month=11,day=11), amount=Decimal('-1111.22'), description="return1")]
-        new_accnt_name="test_add_trans_from_cls2"
-        with self.assertRaises(psql_errors.UniqueViolation):
-            _ = self.dl.add_transactions(source_info=new_accnt_name, trans_list=trans4, path_to_source_file=path_to_fake_csv)
-        path_to_fake_csv2 = "fake_csv_path2"
-        self.assertEqual(1, self.dl.add_transactions(source_info=new_accnt_name, trans_list=trans4, path_to_source_file=path_to_fake_csv2))
+        trans = [Transaction(posted_date=date(year=2022,month=2,day=2), amount=Decimal('-222.20'), description="trans0"), 
+                    Transaction(posted_date=date(year=2022,month=11,day=11), amount=Decimal('-1111.22'), description="trans1")]
+        path_to_fake_csv = "fake_csv_path4"
+        self.assertEqual(2, self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv))
         with FinDB(user=self.params["user"],pw=self.params["user_pw"],db_name=self.params["test_db_name"]) as dbconn:
             self.assertEqual(date(year=2022,month=11,day=11), 
                 dbconn.execute_scalar("SELECT posted_date FROM transactions WHERE amount=%s;",(Decimal('-1111.22'),)))
@@ -181,8 +178,15 @@ class TestDBIntegrations(unittest.TestCase):
                     t.metadatum_id=m.id 
                 WHERE t.amount=%s;
             """
-            self.assertEqual(new_accnt_name,
+            self.assertEqual(accnt_name,
                 dbconn.execute_scalar(q,((Decimal('-1111.22'),))))
+
+        # Allow duplicates under a different account
+        path_to_fake_csv = "fake_csv_path5"
+        accnt_name="test_add_trans_from_cls2"
+        with FinDB(user=self.params["user"],pw=self.params["user_pw"],db_name=self.params["test_db_name"]) as dbconn:
+            dbconn.add_data_source(source_name=accnt_name)
+        self.assertEqual(2, self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv))
 
     
     def test_load_data_add_transactions_from_csv(self):
@@ -200,9 +204,25 @@ class TestDBIntegrations(unittest.TestCase):
 
         # Check that we don't reject a file with duplicates, and only load new transactions
         path_to_csv = os.path.join(TEST_DATA_PATH, "test_csv_dups.csv")
-        csv_out = os.path.join(TEST_DATA_PATH,"test_csv_simple_header_REFORMAT.csv")
+        csv_out = os.path.join(TEST_DATA_PATH,"test_csv_dups_REFORMAT.csv")
         self.addCleanup(os.remove, csv_out)
         self.assertEqual(2, self.dl.add_transactions_from_csv(path_to_csv=path_to_csv, account_name=accnt_name, config_path=TEST_CONFIG_PATH))
+
+        # Check that we only load any new duplicate transactions that exceed the number already in the db
+        path_to_csv = os.path.join(TEST_DATA_PATH, "test_csv_dups2.csv")
+        csv_out = os.path.join(TEST_DATA_PATH,"test_csv_dups2_REFORMAT.csv")
+        self.addCleanup(os.remove, csv_out)
+        self.assertEqual(1, self.dl.add_transactions_from_csv(path_to_csv=path_to_csv, account_name=accnt_name, config_path=TEST_CONFIG_PATH))
+        
+        # Check we can't add the same file contents under a different filename into a different account (hash check)
+        path_to_csv = os.path.join(TEST_DATA_PATH, "test_csv_dups_copy.csv")
+        csv_out = os.path.join(TEST_DATA_PATH,"test_csv_dups_copy_REFORMAT.csv")
+        self.addCleanup(os.remove, csv_out)
+        accnt_name = "test_add_trans_from_csv_hash_check"
+        with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
+            _ = db_conn.add_data_source(source_name = accnt_name)
+        with self.assertRaises(psql_errors.UniqueViolation):
+            _ = self.dl.add_transactions_from_csv(path_to_csv=path_to_csv, account_name=accnt_name, config_path=TEST_CONFIG_PATH)
         
         # Check that various acceptable formats work. This is the primary integration test with reformat_csv
         # Extra columns and also weird characters in description:

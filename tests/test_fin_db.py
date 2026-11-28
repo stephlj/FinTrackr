@@ -74,14 +74,27 @@ class TestFinDB(unittest.TestCase):
         num_new_bals = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
         self.assertEqual(num_new_bals, 1)
 
+        # Test duplicate addition from staging: note add_transactions_from_staging does not clean up staging, so one row is still htere
+        self.FinDB.execute_action("INSERT INTO staging (posted_date, amount, description) VALUES (%s,%s,%s);", (date(year=2025, month=9, day=9), Decimal('55.00'), 'Pet insurance'))
+        filepath = "trans_from_staging_test2.csv"
+        num_dup_trans = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
+        self.assertEqual(num_dup_trans, 1, "Only one additional row should have been added to transactions table")
+        
         # Make sure I can't load this same filename again
+        # Add new staging elements so load isn't skipped entirely from all transactions already in db
+        self.FinDB.execute_action("INSERT INTO staging (posted_date, amount, description) VALUES (%s,%s,%s);", (date(year=2025, month=9, day=1), Decimal('550.00'), 'Car insurance'))
         with self.assertRaises(psql_errors.UniqueViolation):
             self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
-
-        # Make sure I can't load same transaction under a different filename
-        filepath2 = "new_trans.csv"
-        num_dup_trans = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath2, source_info=accnt)
+        
+        # Make sure I can't load same transactions under a different filename
+        filepath = "new_trans.csv"
+        # there are three transactions in staging right now; two have been added, one hasn't. Load that one first:
+        _ = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
+        # Then show we can't load again under a new filename
+        filepath = "new_trans2.csv"
+        num_dup_trans = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
         self.assertEqual(num_dup_trans, 0, "Duplicates should not have been added to transactions table")
+        self.assertIsNone(self.FinDB.execute_scalar("SELECT id FROM data_load_metadata WHERE source=%s;",(filepath,)))
 
     def test_get_balances_in_date_range(self):
         # Add some data to test against (specific to this test)
