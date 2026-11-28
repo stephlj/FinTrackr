@@ -77,11 +77,15 @@ No header, adds nothing to config:
 08/21/2025,-100.00,*,128,CHECK # 128
 ```
 
-Duplicates: the same transaction (`posted_date`, `amount`, `description`) aren't allowed to be loaded in the db, for the same
-account OR different accounts; they will be skipped with a logged note. This means you can download overlapping data from your bank to ensure
-you get all of it, without worrying about whether you've double-counted anything. Transactions are signed, meaning if you have a debited transaction
-in one account that matches a credited transaction on another account (e.g. a credit card paid out of a checking account), these will not be considered
-duplicate transaction (the sign is different on the amount).
+Duplicates (ie identical (`posted_date`, `amount`, `description`) in one row as another row) are allowed for an account (e.g., two bus fares on the same day).
+The db will log as many instances as are in the input files it has seen. This means you can download overlapping data from your bank to ensure
+you get all of it, without worrying about whether you've double-counted anything. Rows in an input file that are already in the db will be skipped and logged with a warning.
+
+However, the same input file (identified via filename or file hash) cannot be re-uploaded.
+
+Transactions are signed, meaning if you have a debited transaction
+in one account that matches a credited transaction on the same OR another account (e.g. a credit card paid out of a checking account, or a refund), these are considered
+different transactions.
 
 ### Log balances in the db
 
