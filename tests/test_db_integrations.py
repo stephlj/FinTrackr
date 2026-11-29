@@ -233,7 +233,7 @@ class TestDBIntegrations(unittest.TestCase):
         # entirely if anything fails.)
         with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
             self.assertEqual(0, db_conn.execute_scalar(
-                "SELECT COUNT(*) FROM transactions t JOIN data_load_metadata m ON m.id = t.metadatum_id "
+                "SELECT COUNT(*) FROM transactions AS t JOIN data_load_metadata m ON m.id = t.metadatum_id "
                 "JOIN data_sources d ON d.id = m.data_source_id WHERE d.account_name = %s;",
                 (accnt_name,)))
         

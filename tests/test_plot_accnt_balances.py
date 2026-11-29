@@ -139,7 +139,6 @@ class TestPlotAccntBalances(unittest.TestCase):
 
     def test_plot_balances(self):
         # Just a smoke test (does it run)
-
         calc_bals = [Transaction(posted_date=date(year=2023, month=10, day=5), amount=Decimal(str(5000.00+250.00+250.00+550.05-50.00+250.00+200.50)), description="Desc0"), 
                             Transaction(posted_date=date(year=2023,month=10,day=5), amount=Decimal(str(5000.00+250.00+250.00+550.05-50.00+250.00)), description="Desc1"), 
                             Transaction(posted_date=date(year=2024,month=1,day=1), amount=Decimal(str(5000.00+250.00+250.00+550.05-50.00)), description="Desc2"),
@@ -153,5 +152,8 @@ class TestPlotAccntBalances(unittest.TestCase):
         plot.plot_balances(all_balances=self.bals, calculated_balances=calc_bals)
 
         plt.close('all') # may not need this, may get handled by pytest/unittest
+
+        # Does it handle the no-balances case
+        plot.plot_balances(all_balances=[],calculated_balances=calc_bals)
 
     

@@ -110,15 +110,21 @@ def plot_balances(all_balances: List[Balance], calculated_balances: List[Transac
     calc_date, calc_amt, descriptions = zip(*calculated_balances)
     calculated = (list(calc_date), list(calc_amt))
 
-    input_date, input_amt = zip(*all_balances)
-    inputted = (list(input_date), list(input_amt))
+    if len(all_balances)>0:
+        input_date, input_amt = zip(*all_balances)
+        inputted = (list(input_date), list(input_amt))
+    else:
+        inputted = []
 
     plt.plot(calculated[0], calculated[1], ".b")
-    plt.plot(inputted[0], inputted[1], "or", markerfacecolor='none')
+    if len(inputted)>0:
+        plt.plot(inputted[0], inputted[1], "or", markerfacecolor='none')
+        plt.legend(["Balances calculated from transactions","Balances in db"])
+    else:
+        plt.legend(["Balances calculated from transactions"])
 
     plt.xlabel("Date")
     plt.ylabel("Amount ($)")
-    plt.legend(["Balances calculated from transactions","Balances in db"])
 
     plt.show(block=False) # This makes CI not block
 
