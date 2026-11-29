@@ -58,7 +58,8 @@ class FinDB(DBConn):
     
     def add_transactions_from_staging(self, path_to_source_file: str, source_info: str, source_hash: str) -> int:
         # Insert transactions that are in a staging table into the transactions table of the db.
-        # Return number of inserted rows. Returns zero if all transactions in staging are already in db.
+        # Return number of inserted rows. Returns zero if all transactions in staging are already in db for this account.
+        # No data_load_metadata row is added if nothing is inserted from this file.
 
         # Log that these transactions were added today in the metadata table
         today_date = date.today()

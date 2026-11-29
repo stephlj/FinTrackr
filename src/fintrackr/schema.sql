@@ -32,7 +32,7 @@ CREATE TABLE data_load_metadata(
     id SERIAL PRIMARY KEY,
     date_added date NOT NULL,
     username text NOT NULL,
-    source text UNIQUE NOT NULL, /* filename */
+    source text UNIQUE NOT NULL, /* filepath */
     source_hash text UNIQUE NOT NULL,
     data_source_id integer NOT NULL REFERENCES data_sources(id)
 );

@@ -75,15 +75,17 @@ class TestFinDB(unittest.TestCase):
         num_new_trans = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt, source_hash=filehash)
         self.assertEqual(num_new_trans, 1)
 
-        # Test duplicate addition from staging: note add_transactions_from_staging does not clean up staging, so one row is still htere
+        # Test duplicate addition from staging: note add_transactions_from_staging does not clean up staging, so one row is still there
         self.FinDB.execute_action("INSERT INTO staging (posted_date, amount, description) VALUES (%s,%s,%s);", (date(year=2025, month=9, day=9), Decimal('55.00'), 'Pet insurance'))
         filepath = "trans_from_staging_test2.csv"
         filehash = "dc7816bf8f01cfea414140de5dae2224b00361a396177a9cb410ff61f20015cd"
         num_dup_trans = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt, source_hash=filehash)
         self.assertEqual(num_dup_trans, 1, "Only one additional row should have been added to transactions table")
         
-        # Make sure I can't load this same filename again
-        # Add new staging elements so load isn't skipped entirely from all transactions already in db
+        # Make sure I can't load this same filename again - 
+        # first add new staging elements so load isn't skipped entirely from all transactions already in db
+        # and make this a new hash
+        filehash = "zt7816bf8f01cfea414180de5dae2224b00361a396177a9cb410ff61f20015zt"
         self.FinDB.execute_action("INSERT INTO staging (posted_date, amount, description) VALUES (%s,%s,%s);", (date(year=2025, month=9, day=1), Decimal('550.00'), 'Car insurance'))
         with self.assertRaises(psql_errors.UniqueViolation):
             self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt, source_hash=filehash)

@@ -113,7 +113,7 @@ class DataLoader:
 
         Only new transactions are added; duplicates (which have identity across the 3
         input columns of `posted_date`, `amount`, and `description` with an existing transaction row)
-        are ignored.
+        are added only past the number already in the db under this account.
 
         Parameters
         ----------
@@ -124,6 +124,8 @@ class DataLoader:
         path_to_source_file: str
             Path to a csv where every row is a transaction.
             This is to record the original source file from which the List[Transaction] was derived.
+        filehash: str
+            sha256 of the file that these transactions were loaded from - so we can't re-upload under a different filename
 
         Returns
         -------

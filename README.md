@@ -78,10 +78,10 @@ No header, adds nothing to config:
 ```
 
 Duplicates (ie identical (`posted_date`, `amount`, `description`) in one row as another row) are allowed for an account (e.g., two bus fares on the same day).
-The db will log as many instances as are in the input files it has seen. This means you can download overlapping data from your bank to ensure
+The db will add identical rows if the new file has more than are alrady in the db. This means you can download overlapping data from your bank to ensure
 you get all of it, without worrying about whether you've double-counted anything. Rows in an input file that are already in the db will be skipped and logged.
 
-However, the same input file (identified via filepath or file contents) cannot be re-uploaded.
+However, the same input file (identified via filepath or file contents) cannot be re-uploaded to the same account (zero rows added and no metadata row entered).
 
 Transactions are signed, meaning if you have a debited transaction
 in one account that matches a credited transaction on the same OR another account (e.g. a credit card paid out of a checking account, or a refund), these are considered
@@ -192,6 +192,7 @@ To regenerate the schema diagram, run `python src/fintrackr/SQL_to_EDL.py src/fi
 
 ## TODO 
 - Finish addressing Claude's review comments (see `/private/tmp/claude-501/-Users-steph-Documents-Code-FinTrackr/20487543-81f0-4b6b-957d-9eb2345d1c9b/scratchpad/review_SwitchToDBCommons.md`)
+- Log a warning if an uploaded transaction file has no overlap with transactions already in db?
 - Upgrade to pytest 9 to support subtest
 - Enforce passwords
 - Improve password handling - see TODO in DBCommons, also: Passwords passed as command-line arguments end up in your shell history. Read them from an environment variable or prompt with getpass.

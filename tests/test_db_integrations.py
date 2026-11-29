@@ -228,6 +228,14 @@ class TestDBIntegrations(unittest.TestCase):
             _ = db_conn.add_data_source(source_name = accnt_name)
         with self.assertRaises(psql_errors.UniqueViolation):
             _ = self.dl.add_transactions_from_csv(path_to_csv=path_to_csv, account_name=accnt_name, config_path=TEST_CONFIG_PATH)
+        # Check that we didn't add anything to the transactions table, with the metadata table fail
+        # (Future proofing - this can't happen today because both insertions happen in one query, which roll back
+        # entirely if anything fails.)
+        with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
+            self.assertEqual(0, db_conn.execute_scalar(
+                "SELECT COUNT(*) FROM transactions t JOIN data_load_metadata m ON m.id = t.metadatum_id "
+                "JOIN data_sources d ON d.id = m.data_source_id WHERE d.account_name = %s;",
+                (accnt_name,)))
         
         # Check that various acceptable formats work. This is the primary integration test with reformat_csv
         # Extra columns and also weird characters in description:
