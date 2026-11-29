@@ -119,15 +119,16 @@ class TestDBIntegrations(unittest.TestCase):
                         Transaction(posted_date=date(year=2022,month=11,day=11), amount=Decimal('1111.22'), description="trans1")]
         accnt_name="test_add_trans_from_cls"
         path_to_fake_csv = "fake_csv_path"
+        filehash = "df7816bf8f01cfea414140de5dae2224b11361a396177a9cb410ff61f20015fd" # totally fake
 
         with self.assertRaises(psql_errors.NotNullViolation):
-            _ = self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv)
+            _ = self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv, filehash=filehash)
 
         # Now add the account
         with FinDB(user=self.params["user"],pw=self.params["user_pw"],db_name=self.params["test_db_name"]) as dbconn:
             dbconn.add_data_source(source_name=accnt_name)
 
-        self.assertEqual(len(trans), self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv))
+        self.assertEqual(len(trans), self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv, filehash=filehash))
         with FinDB(user=self.params["user"],pw=self.params["user_pw"],db_name=self.params["test_db_name"]) as dbconn:
             self.assertEqual(date(year=2022,month=11,day=11), 
                             dbconn.execute_scalar("SELECT posted_date FROM transactions WHERE amount=%s;",(Decimal('1111.22'),)))
@@ -147,7 +148,8 @@ class TestDBIntegrations(unittest.TestCase):
         trans = [Transaction(posted_date=date(year=2024,month=4,day=4), amount=Decimal('40.40'), description="Bus"), 
                     Transaction(posted_date=date(year=2024,month=4,day=4), amount=Decimal('40.40'), description="Bus")]
         path_to_fake_csv = "fake_csv_path2"
-        self.assertEqual(len(trans),self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv))
+        filehash = "tr7816bf8f01cfea414140de4dae2224b11361a396177a9cb410ff61f20015rt"
+        self.assertEqual(len(trans),self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv, filehash=filehash))
 
         # Allow partial overlap with already loaded transactions
         trans = [Transaction(posted_date=date(year=2024,month=4,day=4), amount=Decimal('40.40'), description="Bus"), 
@@ -155,7 +157,8 @@ class TestDBIntegrations(unittest.TestCase):
                     Transaction(posted_date=date(year=2024,month=4,day=5), amount=Decimal('40.40'), description="Bus"),
                     Transaction(posted_date=date(year=2024,month=4,day=5), amount=Decimal('4.50'), description="NotBus")]
         path_to_fake_csv = "fake_csv_path3"
-        self.assertEqual(2,self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv))
+        filehash = "sr7816bf8f01cfea415140de5dae2224b11361a396177a9cb410ff61f20015rs"
+        self.assertEqual(2,self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv, filehash=filehash))
         with FinDB(user=self.params["user"],pw=self.params["user_pw"],db_name=self.params["test_db_name"]) as dbconn:
             self.assertEqual(2, 
                 dbconn.execute_scalar("SELECT COUNT(*) FROM transactions WHERE posted_date=%s AND amount=%s AND description=%s;",
@@ -165,7 +168,8 @@ class TestDBIntegrations(unittest.TestCase):
         trans = [Transaction(posted_date=date(year=2022,month=2,day=2), amount=Decimal('-222.20'), description="trans0"), 
                     Transaction(posted_date=date(year=2022,month=11,day=11), amount=Decimal('-1111.22'), description="trans1")]
         path_to_fake_csv = "fake_csv_path4"
-        self.assertEqual(2, self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv))
+        filehash = "sj7816bf8f01cfea414140de5dae2234b11361a396177a9cb410ff61f20015kj"
+        self.assertEqual(2, self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv, filehash=filehash))
         with FinDB(user=self.params["user"],pw=self.params["user_pw"],db_name=self.params["test_db_name"]) as dbconn:
             self.assertEqual(date(year=2022,month=11,day=11), 
                 dbconn.execute_scalar("SELECT posted_date FROM transactions WHERE amount=%s;",(Decimal('-1111.22'),)))
@@ -183,10 +187,11 @@ class TestDBIntegrations(unittest.TestCase):
 
         # Allow duplicates under a different account
         path_to_fake_csv = "fake_csv_path5"
+        filehash = "km7816bf8f01cfea414140de7dae2224b11361a396177a9cb410ff61f20015mg"
         accnt_name="test_add_trans_from_cls2"
         with FinDB(user=self.params["user"],pw=self.params["user_pw"],db_name=self.params["test_db_name"]) as dbconn:
             dbconn.add_data_source(source_name=accnt_name)
-        self.assertEqual(2, self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv))
+        self.assertEqual(2, self.dl.add_transactions(source_info=accnt_name, trans_list=trans, path_to_source_file=path_to_fake_csv, filehash=filehash))
 
     
     def test_load_data_add_transactions_from_csv(self):
@@ -284,11 +289,12 @@ class TestDBIntegrations(unittest.TestCase):
             ) 
             # add a couple transactions
             metadatum_id = db_conn.execute_scalar(
-                "INSERT INTO data_load_metadata (date_added, username, source, data_source_id) VALUES (%s,%s,%s,%s) RETURNING id;",
+                "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
                 (
                     date(year=2008, month=11, day=1),
                     self.params["user"],
                     "transactions_file.csv",
+                    "zb7816bf8f01cfea414140de5dae2224b00361a396179a9cb410ff61f20015bz",
                     accnt_id
                 )
             )
