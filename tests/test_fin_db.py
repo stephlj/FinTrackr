@@ -65,34 +65,37 @@ class TestFinDB(unittest.TestCase):
         self.FinDB.execute_action("INSERT INTO staging (posted_date, amount, description) VALUES (%s,%s,%s);", (date(year=2025, month=9, day=9), Decimal('55.00'), 'Pet insurance'))
         accnt = "primary_cc"
         filepath = "trans_from_staging_test.csv"
+        filehash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" # totally made up
 
         # Account must already exist in db
         with self.assertRaises(psql_errors.NotNullViolation):
-            self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
+            self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt, source_hash=filehash)
         
         _ = self.FinDB.add_data_source(source_name = accnt)
-        num_new_bals = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
-        self.assertEqual(num_new_bals, 1)
+        num_new_trans = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt, source_hash=filehash)
+        self.assertEqual(num_new_trans, 1)
 
         # Test duplicate addition from staging: note add_transactions_from_staging does not clean up staging, so one row is still htere
         self.FinDB.execute_action("INSERT INTO staging (posted_date, amount, description) VALUES (%s,%s,%s);", (date(year=2025, month=9, day=9), Decimal('55.00'), 'Pet insurance'))
         filepath = "trans_from_staging_test2.csv"
-        num_dup_trans = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
+        filehash = "dc7816bf8f01cfea414140de5dae2224b00361a396177a9cb410ff61f20015cd"
+        num_dup_trans = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt, source_hash=filehash)
         self.assertEqual(num_dup_trans, 1, "Only one additional row should have been added to transactions table")
         
         # Make sure I can't load this same filename again
         # Add new staging elements so load isn't skipped entirely from all transactions already in db
         self.FinDB.execute_action("INSERT INTO staging (posted_date, amount, description) VALUES (%s,%s,%s);", (date(year=2025, month=9, day=1), Decimal('550.00'), 'Car insurance'))
         with self.assertRaises(psql_errors.UniqueViolation):
-            self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
+            self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt, source_hash=filehash)
         
         # Make sure I can't load same transactions under a different filename
         filepath = "new_trans.csv"
+        filehash = "fe7816bf8f01cfea414140de5dae2225b00361a396177a9cb410ff61f20015ef"
         # there are three transactions in staging right now; two have been added, one hasn't. Load that one first:
-        _ = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
-        # Then show we can't load again under a new filename
+        _ = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt, source_hash=filehash)
+        # Then show we can't load again under a new filename (but same file hash)
         filepath = "new_trans2.csv"
-        num_dup_trans = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt)
+        num_dup_trans = self.FinDB.add_transactions_from_staging(path_to_source_file = filepath, source_info=accnt, source_hash=filehash)
         self.assertEqual(num_dup_trans, 0, "Duplicates should not have been added to transactions table")
         self.assertIsNone(self.FinDB.execute_scalar("SELECT id FROM data_load_metadata WHERE source=%s;",(filepath,)))
 
@@ -162,11 +165,12 @@ class TestFinDB(unittest.TestCase):
         accnt_id = self.FinDB.add_data_source(source_name=accnt_name)
 
         metadatum_id = self.FinDB.execute_scalar(
-            "INSERT INTO data_load_metadata (date_added, username, source, data_source_id) VALUES (%s,%s,%s,%s) RETURNING id;",
+            "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
             (
                 date(year=2026, month=1, day=1),
                 self.params["user"],
                 "transactions_file.csv",
+                "ac7816bf7f01cfea414140de5dae2225b00361a396178a9cb410ff61f20015ca",
                 accnt_id
              )
         )

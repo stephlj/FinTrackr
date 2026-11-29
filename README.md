@@ -170,6 +170,8 @@ No solution found when resolving dependencies:
 ```
 you already have the package (e.g. it's a package that comes with all python installs). I love `uv` but its error messages can be quite unhelpful.
 
+The DBCommons dependency isn't published to PyPI, so `pyproject.toml` installs it from GitHub, and `uv.lock` pins it to a specific commit. To update to the latest commit on GitHub, run `uv lock --upgrade-package dbcommons`, then `uv sync`.
+
 Tests use `unittest` and are run with `pytest`. (For quick debugging: Add `-s` or `--capture=no` to print print statements to console.)
 
 Quick manual testing/debugging setup using the tools in `testing_utils.py`: TODO update

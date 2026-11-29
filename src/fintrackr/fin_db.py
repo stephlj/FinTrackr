@@ -93,7 +93,7 @@ class FinDB(DBConn):
             ),
             meta AS (
                 INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id)
-                SELECT %(today)s, %(user)s, %(source)s, %(filename)s, %(sha)s, %(accnt_id)s
+                SELECT %(today)s, %(user)s, %(source)s, %(sha)s, %(accnt_id)s
                 WHERE EXISTS (SELECT 1 FROM new_rows)
                 RETURNING id
             )
@@ -103,7 +103,13 @@ class FinDB(DBConn):
             CROSS JOIN meta
             RETURNING *;
             """
-        rows_added = self.execute_query(transactions_query, (today_date, self.user, path_to_source_file, source_hash, source_id))
+        rows_added = self.execute_query(transactions_query, 
+                                        {"accnt_id":source_id, 
+                                         "today": today_date, 
+                                         "user": self.user, 
+                                         "source": path_to_source_file, 
+                                         "sha": source_hash}
+                                        )
     
         
         return len(rows_added)      

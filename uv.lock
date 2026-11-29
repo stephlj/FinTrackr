@@ -78,7 +78,7 @@ wheels = [
 [[package]]
 name = "dbcommons"
 version = "0.1.0"
-source = { git = "https://github.com/stephlj/DBCommons#07f7a962b862bda132edd8c0b89bc3282edf78de" }
+source = { git = "https://github.com/stephlj/DBCommons#179e0c9f6de2cd36991018e6d4d40cf71d3baf80" }
 dependencies = [
     { name = "psycopg" },
     { name = "pyyaml" },
