@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from dbcommons.dataclass_utils import flat_col_defs
 
-date_format = "%m/%d/%Y"
+from fintrackr.utils import date_format
 
 @dataclass
 class Balance:

@@ -12,3 +12,5 @@ DEFAULT_LOGGING_FORMAT = (
 
 CONFIG_PATH = os.path.join(os.path.dirname(__file__),"config.yml")
 SCHEMA_PATH = os.path.join(os.path.dirname(__file__),"schema.sql")
+
+date_format = "%m/%d/%Y"

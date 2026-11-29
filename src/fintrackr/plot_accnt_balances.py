@@ -13,10 +13,11 @@ import matplotlib.pyplot as plt
 from typing import List
 from datetime import date
 from decimal import Decimal
+from datetime import datetime
 
 from fintrackr.fin_db import FinDB
 from fintrackr.fin_dataclasses import Transaction, Balance
-from fintrackr.utils import DEFAULT_LOGGING_FORMAT, CONFIG_PATH
+from fintrackr.utils import DEFAULT_LOGGING_FORMAT, CONFIG_PATH, date_format
 
 logger = logging.getLogger(__name__)
 
@@ -179,4 +180,7 @@ if __name__ == "__main__":
     if len(sys.argv) != 6:
         raise TypeError("plot_accnt_balances.py takes exactly 5 input args: (1) account name to plot balances of; (2) earliest date; (3) latest date; (4) db username; (5) db pw")
 
-    plot_accnt_balances(accnt_name = sys.argv[1], date_range = [sys.argv[2], sys.argv[3]], username = sys.argv[4], pw = sys.argv[5])
+    plot_accnt_balances(accnt_name = sys.argv[1], 
+                        date_range = [datetime.strptime(sys.argv[2], date_format), datetime.strptime(sys.argv[3], date_format)], 
+                        username = sys.argv[4], 
+                        pw = sys.argv[5])
