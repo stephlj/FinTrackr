@@ -33,6 +33,7 @@ CREATE TABLE data_load_metadata(
     date_added date NOT NULL,
     username text NOT NULL,
     source text UNIQUE NOT NULL, /* filename */
+    source_hash text UNIQUE NOT NULL,
     data_source_id integer NOT NULL REFERENCES data_sources(id)
 );
 
@@ -42,8 +43,7 @@ CREATE TABLE transactions(
     posted_date date NOT NULL,
     amount numeric(12,2) NOT NULL,
     description text NOT NULL, /* e.g merchant name on cc transaction */
-    metadatum_id integer NOT NULL REFERENCES data_load_metadata(id),
-    UNIQUE (posted_date, amount, description)
+    metadatum_id integer NOT NULL REFERENCES data_load_metadata(id)
 );
 
 CREATE TABLE categorizations(

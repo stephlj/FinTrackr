@@ -6,12 +6,13 @@ Copyright (c) 2026 Stephanie Johnson
 
 import yaml
 import logging
+import hashlib
 
 from functools import wraps
 from psycopg import errors as psql_errors
 from typing import List
 
-from dbcommons.dataclass_utils import csv_to_dataclass
+from dbcommons.dataclass_utils import csv_to_dataclass, check_csv_path
 
 from fintrackr.fin_db import FinDB
 from fintrackr.utils import CONFIG_PATH
@@ -105,7 +106,7 @@ class DataLoader:
         return num_new_balances
 
     @clean_up_staging
-    def add_transactions(self, source_info: str, trans_list: List[Transaction], path_to_source_file: str) -> int:
+    def add_transactions(self, source_info: str, trans_list: List[Transaction], path_to_source_file: str, filehash: str) -> int:
         """
         Load a list of Transactions into the db and log the addition of these transactions
         in the data_load_metadata table.
@@ -143,11 +144,8 @@ class DataLoader:
             self._logger.error(msg)
             raise ValueError(msg)
 
-        # We silently skip duplicates. Check how many there are first.
-        num_not_dups = self.conn.check_dup_transactions()
-            
         try:
-            num_new_transactions = self.conn.add_transactions_from_staging(path_to_source_file=path_to_source_file, source_info=source_info)
+            num_new_transactions = self.conn.add_transactions_from_staging(path_to_source_file=path_to_source_file, source_info=source_info, source_hash=filehash)
         except psql_errors.NotNullViolation as e:
             self._logger.error(f"Insertion into transactions table failed with null violation (exception: {e}); check account name {source_info} exists in db")
             raise
@@ -155,13 +153,7 @@ class DataLoader:
             self._logger.exception(f"Insertion into transactions table failed with exception: {e}")
             raise
         
-        if num_new_transactions != num_staged_transactions:
-            if num_not_dups != num_new_transactions:
-                msg = "Not all staged transactions were loaded, but not because of duplicates; something went wrong!"
-                self._logger.error(msg)
-                raise ValueError(msg)
-            num_dups = num_staged_transactions-num_not_dups
-            self._logger.info(f"{num_dups} staged transactions are already in transactions table; {num_not_dups} were added")
+        self._logger.info(f"{num_staged_transactions} transactions were staged; {num_new_transactions} were added to the db")
                 
         return num_new_transactions
 
@@ -184,9 +176,17 @@ class DataLoader:
         # Load transactions from csv into a list of Transaction dataclasses, one dataclass per csv row; 
         # also handles input checking and formatting.
 
+        # Hash the source file for logging in the db (prevents re-upload of the same file)
+        # do this before running reformat_csv so we don't end up with a reformatted csv that we never upload
+        check_csv_path(path_to_file=path_to_csv)
+        with open(path_to_csv, "rb") as f: # open in binary = exact bytes on disk, no decoding or anything
+            filehash = hashlib.file_digest(f, "sha256").hexdigest() # hexdigest gives a 64-character string that fits the db text column
+        
+
         # Since we don't control the transaction csv format, try to wrangle what we got into what we need:
         reformtted_csv_path = reformat_csv(path_to_csv=path_to_csv, config_path=config_path)
 
+        # csv_to_dataclass re-runs the check_csv_path but that's ok
         transactions = csv_to_dataclass(path_to_csv=reformtted_csv_path, cls=Transaction)
 
         if len(transactions) == 0:
@@ -196,4 +196,4 @@ class DataLoader:
 
         self._logger.info(f"Successfully logged data from file {path_to_csv} under account {account_name}")
 
-        return self.add_transactions(source_info=account_name, trans_list = transactions, path_to_source_file=path_to_csv)
+        return self.add_transactions(source_info=account_name, trans_list = transactions, path_to_source_file=path_to_csv, filehash=filehash)

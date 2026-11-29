@@ -52,121 +52,61 @@ class FinDB(DBConn):
             "FROM staging AS s " \
             "RETURNING *;"
         
-        # For reference, another way of doing the same thing:
-        # balances_query = "INSERT INTO balances (balance_date, amount, accnt_id) " \
-        #     "SELECT s.balance_date, s.amount, d.id " \
-        #     "FROM staging AS s " \
-        #     "CROSS JOIN data_sources AS d WHERE account_name = %s "\
-        #     "RETURNING *;"
-        # However this just returns an empty list if account_name doesn't exist, rather than a NotNullViolation, so
-        # preferring the first version (see commented out code below to raise the error I would want)
-
         rows_added = self.execute_query(balances_query, (accnt_name,))
-
-        # if len(rows_added) == 0 and self.get_data_source_id is None:
-        #     raise psycopg.errors.NotNullViolation(f"Account {accnt_name} does not exist; cannot add balances for that account")
 
         return len(rows_added)
     
-    def add_transactions_from_staging(self, path_to_source_file: str, source_info: str) -> int:
+    def add_transactions_from_staging(self, path_to_source_file: str, source_info: str, source_hash: str) -> int:
         # Insert transactions that are in a staging table into the transactions table of the db.
         # Return number of inserted rows. Returns zero if all transactions in staging are already in db.
 
         # Log that these transactions were added today in the metadata table
         today_date = date.today()
 
-        # Option 1:
         source_id= self.get_data_source_id(source_info)
         if source_id is None:
             raise psycopg.errors.NotNullViolation(f"Account {source_info} does not exist; cannot add transactions for that account")
+        
+        # Only insert as many copies from staging that exceed copies already in db, of (posted_date, amount, description)
+        # WITH numbered AS: numbers each copy in staging
+        # ALREADY: how many copies already in db for this account
+        # Insertion into metadata table happens ONLY if there are new rows
         transactions_query = """
-            WITH joined AS ( 
-                SELECT s.* 
-                FROM staging s 
-                LEFT JOIN transactions t ON 
-                    t.posted_date = s.posted_date AND 
-                    t.amount = s.amount AND 
-                    t.description = s.description  
-                    WHERE t.id IS NULL 
-                ), 
-                meta AS ( 
-                    INSERT INTO data_load_metadata 
-                        (date_added, username, source, data_source_id)
-                    VALUES (%s, %s, %s, %s) 
-                    RETURNING id 
-                ) 
-            INSERT INTO transactions (posted_date, amount, description, metadatum_id) 
-            SELECT posted_date, amount, description, meta.id 
-            FROM joined, meta 
+            WITH numbered AS (
+                SELECT s.*, ROW_NUMBER() OVER (PARTITION BY posted_date, amount, description) AS copy_num
+                FROM staging s
+            ),
+            already AS (
+                SELECT t.posted_date, t.amount, t.description, COUNT(*) AS n
+                FROM transactions t 
+                JOIN data_load_metadata m 
+                    ON m.id = t.metadatum_id
+                WHERE m.data_source_id = %(accnt_id)s
+                GROUP BY t.posted_date, t.amount, t.description
+            ),
+            new_rows AS (
+                SELECT n.posted_date, n.amount, n.description
+                FROM numbered AS n 
+                LEFT JOIN already AS a 
+                    USING (posted_date, amount, description)
+                WHERE n.copy_num > COALESCE(a.n, 0)
+            ),
+            meta AS (
+                INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id)
+                SELECT %(today)s, %(user)s, %(source)s, %(filename)s, %(sha)s, %(accnt_id)s
+                WHERE EXISTS (SELECT 1 FROM new_rows)
+                RETURNING id
+            )
+            INSERT INTO transactions (posted_date, amount, description, metadatum_id)
+            SELECT r.posted_date, r.amount, r.description, meta.id
+            FROM new_rows AS r 
+            CROSS JOIN meta
             RETURNING *;
             """
-        rows_added = self.execute_query(transactions_query, (today_date, self.user, path_to_source_file, source_id))
+        rows_added = self.execute_query(transactions_query, (today_date, self.user, path_to_source_file, source_hash, source_id))
     
-        # Option 2: This returns an empty set if EITHER all transactions in staging are aleady in db,
-        # OR account isn't in data_sources
-        # transactions_query = """
-        #     WITH joined AS ( 
-        #         SELECT s.* 
-        #         FROM staging s 
-        #         LEFT JOIN transactions t ON 
-        #             t.posted_date = s.posted_date AND 
-        #             t.amount = s.amount AND 
-        #             t.description = s.description  
-        #             WHERE t.id IS NULL 
-        #         ), 
-        #         meta AS ( 
-        #             INSERT INTO data_load_metadata 
-        #                 (date_added, username, source, data_source_id)
-        #             SELECT %s, %s, %s, id
-        #             FROM data_sources WHERE name=%s 
-        #             RETURNING id  
-        #     ) 
-        #     INSERT INTO transactions (posted_date, amount, description, metadatum_id) 
-        #     SELECT posted_date, amount, description, meta.id 
-        #     FROM joined, meta 
-        #     RETURNING *;
-        #     """
-        # rows_added = self.execute_query(transactions_query, (today_date, self.user, path_to_source_file, source_info))
-
-        # Option 3: This returns the NOTNULLVIOLATION I want if source_info doesn't exist in data_sources,
-        # but is apparently pretty janky SQL ... 
-        # transactions_query = """
-        #     WITH joined AS ( 
-        #         SELECT s.* 
-        #         FROM staging s 
-        #         LEFT JOIN transactions t ON 
-        #             t.posted_date = s.posted_date AND 
-        #             t.amount = s.amount AND 
-        #             t.description = s.description  
-        #             WHERE t.id IS NULL 
-        #         ), 
-        #         meta AS ( 
-        #             INSERT INTO data_load_metadata 
-        #                 (date_added, username, source, data_source_id)
-        #             VALUES (%s, %s, %s, (SELECT id FROM data_sources WHERE name=%s)) 
-        #             RETURNING id  
-        #     ) 
-        #     INSERT INTO transactions (posted_date, amount, description, metadatum_id) 
-        #     SELECT posted_date, amount, description, meta.id 
-        #     FROM joined, meta 
-        #     RETURNING *;
-        #     """
-        # rows_added = self.execute_query(transactions_query, (today_date, self.user, path_to_source_file, source_info))
-
-        return len(rows_added)
-
-    def check_dup_transactions(self)->int:
-        # Check how many transactions in the staging table are already in the db
-        # This returns the number that are NOT already in the db
         
-        check_dups = "SELECT s.* " \
-            "    FROM staging s " \
-            "    LEFT JOIN transactions t ON " \
-            "        t.posted_date = s.posted_date AND " \
-            "        t.amount = s.amount AND " \
-            "        t.description = s.description " \
-            "    WHERE t.id IS NULL;"
-        return len(self.execute_query(check_dups))        
+        return len(rows_added)      
     
     def get_balances_in_date_range(self, accnt_name: str, date_range: List[date]) -> List[Balance]:
         """
