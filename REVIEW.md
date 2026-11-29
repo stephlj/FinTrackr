@@ -79,9 +79,16 @@ Minimize technical jargon and shorthand everywhere: in the review itself and in 
 
 ## Scope
 
-Compare the branch against current `main`. If there are uncommitted changes or untracked files, ask me whether to include them.
+Compare the branch against current `main`, and focus the review on that diff. If there are uncommitted changes or untracked files, ask me whether to include them.
 
-Only review unchanged code when the changes on the branch could affect it. Don't flag problems in unrelated code; that's out of scope.
+Only review unchanged code when the changes on the branch could affect it. Problems that were already there before the
+branch can be noted briefly in the **Future issues** section (see Output format), not as findings.
+
+Why: this prevents scope creep. Each branch should add one feature or fix one issue, then be reviewed and merged before
+the next branch is created. Pulling older problems into the review grows the branch and delays the merge.
+
+Exception: SwitchToDBCommons, the first branch reviewed, is a major refactor. Later branches should be focused and quick
+to merge back into `main`.
 
 ## Running code
 
@@ -149,8 +156,10 @@ Structure the file as:
    - **Nit**: minor style or preference
    - **Learning notes**: performance, security or scalability points that are fine here but would matter in production
    - **Nice to have**: hypothetical robustness issues (see "About this project")
-3. **Future suggestions** (optional, brief): related features or enhancements.
-4. **Tracker (for Claude)**, after a horizontal rule: notes so follow-up answers match what's been decided and built. Not
+3. **Future issues** (optional, brief): problems that were already there before the branch (see Scope), one line each
+   with a `file:line` reference.
+4. **Future suggestions** (optional, brief): related features or enhancements.
+5. **Tracker (for Claude)**, after a horizontal rule: notes so follow-up answers match what's been decided and built. Not
    part of the review. Record:
    - **Sources:** the commit each version of the review was written at, and what changed between versions.
    - **Decisions from discussion**, with the specifics the conceptual solutions leave out (names, error messages, config values).
