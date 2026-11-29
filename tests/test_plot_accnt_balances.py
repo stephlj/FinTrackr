@@ -149,11 +149,12 @@ class TestPlotAccntBalances(unittest.TestCase):
                             Transaction(posted_date=date(year=2025,month=11,day=10), amount=Decimal(str(5000.00-500.00)), description="Desc6")
                         ]
 
-        plot.plot_balances(all_balances=self.bals, calculated_balances=calc_bals)
+        plot.plot_balances(all_balances=self.bals, calculated_balances=calc_bals, block_bool=False)
 
         plt.close('all') # may not need this, may get handled by pytest/unittest
 
         # Does it handle the no-balances case
-        plot.plot_balances(all_balances=[],calculated_balances=calc_bals)
+        plot.plot_balances(all_balances=[],calculated_balances=calc_bals, block_bool=False)
+        plt.close('all')
 
     

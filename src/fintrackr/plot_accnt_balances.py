@@ -86,7 +86,7 @@ def relative_bal_by_date(references: List[Balance], transactions: List[Transacti
     else:
         return earlier_bals + later_bals
 
-def plot_balances(all_balances: List[Balance], calculated_balances: List[Transaction]) -> None:
+def plot_balances(all_balances: List[Balance], calculated_balances: List[Transaction], block_bool:bool = True) -> None:
     """
     Plot calculated account balances (from transactions) as well as any stored balances in 
     the same range of dates. Dates are on x, balances are on y
@@ -127,9 +127,9 @@ def plot_balances(all_balances: List[Balance], calculated_balances: List[Transac
     plt.xlabel("Date")
     plt.ylabel("Amount ($)")
 
-    plt.show(block=False) # This makes CI not block
+    plt.show(block=block_bool) # Block=false makes CI not block
 
-def plot_accnt_balances(accnt_name: str, date_range: List[date], username: str, pw: str, db_config: str = '') -> None:
+def plot_accnt_balances(accnt_name: str, date_range: List[date], username: str, pw: str, db_config: str = '', block_bool: bool=True) -> None:
     """
     Plot specified account data within date range.
     If no point-in-time account balance is saved in the db, 
@@ -172,7 +172,7 @@ def plot_accnt_balances(accnt_name: str, date_range: List[date], username: str, 
 
     abs_trans = relative_bal_by_date(references = balances, transactions = transactions)
 
-    plot_balances(all_balances=balances, calculated_balances=abs_trans)
+    plot_balances(all_balances=balances, calculated_balances=abs_trans, block_bool=block_bool)
 
 if __name__ == "__main__":
     logging.basicConfig(level="INFO", format=DEFAULT_LOGGING_FORMAT)

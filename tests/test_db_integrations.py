@@ -321,6 +321,7 @@ class TestDBIntegrations(unittest.TestCase):
             date_range = [date(year=2008, month=7, day=1), date(year=2008, month=11, day=1)], 
             username = self.params["user"], 
             pw = self.params["user_pw"],
-            db_config = TEST_CONFIG_PATH)
+            db_config = TEST_CONFIG_PATH,
+            block_bool=False)
     
     
