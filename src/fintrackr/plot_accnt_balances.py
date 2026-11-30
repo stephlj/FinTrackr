@@ -181,6 +181,7 @@ if __name__ == "__main__":
         raise TypeError("plot_accnt_balances.py takes exactly 5 input args: (1) account name to plot balances of; (2) earliest date; (3) latest date; (4) db username; (5) db pw")
 
     plot_accnt_balances(accnt_name = sys.argv[1], 
-                        date_range = [datetime.strptime(sys.argv[2], date_format), datetime.strptime(sys.argv[3], date_format)], 
+                        date_range = [datetime.strptime(sys.argv[2], date_format).date(), 
+                                      datetime.strptime(sys.argv[3], date_format).date()], 
                         username = sys.argv[4], 
                         pw = sys.argv[5])
