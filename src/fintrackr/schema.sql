@@ -25,7 +25,7 @@ CREATE TABLE balances(
     accnt_id integer NOT NULL REFERENCES data_sources(id),
     balance_date date NOT NULL,
     amount numeric(12,2) NOT NULL,
-    UNIQUE (accnt_id, balance_date, amount)
+    UNIQUE (accnt_id, balance_date)
 );
 
 CREATE TABLE data_load_metadata(

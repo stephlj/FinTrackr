@@ -107,6 +107,8 @@ where:
 Since these are user-generated (not from a bank), we insist they have a header with columns `balance_date` 
 and `amount` (case insensitive). We also don't allow duplicates - if there are any duplicate entries with existing ones
 in the database (or duplicates in the file itself), the whole load is blocked.
+Balances are considered for end of day - so one row per date allowed (anything
+more is considerd a duplicate.)
 
 ### Plot account balances
 
