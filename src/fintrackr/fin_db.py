@@ -34,7 +34,7 @@ class FinDB(DBConn):
         return [n['account_name'] for n in names_list]
     
     def get_data_source_id(self, source_name: str) -> int | None:
-        return self.execute_scalar("SELECT id FROM data_sources WHERE account_name=%s;", (source_name,))
+        return self.execute_scalar("SELECT id FROM data_sources WHERE LOWER(account_name)=LOWER(%s);", (source_name,))
     
     def add_data_source(self, source_name: str) -> int:
         # Returns id after insertion
@@ -48,7 +48,7 @@ class FinDB(DBConn):
         # and a NotNullViolation exception if accnt_name isn't already in data_sources
         
         balances_query = "INSERT INTO balances (balance_date, amount, accnt_id) " \
-            "SELECT s.balance_date, s.amount, (select id from data_sources where account_name = %s) " \
+            "SELECT s.balance_date, s.amount, (select id from data_sources where LOWER(account_name) = LOWER(%s)) " \
             "FROM staging AS s " \
             "RETURNING *;"
         
@@ -155,7 +155,7 @@ class FinDB(DBConn):
             AND accnt_id = (
                 SELECT id
                 FROM data_sources
-                WHERE account_name=%s
+                WHERE LOWER(account_name)=LOWER(%s)
                 )
             ;
         """
