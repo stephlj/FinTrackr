@@ -26,12 +26,12 @@ def relative_bal_by_date(references: List[Balance], transactions: List[Transacti
     """
     Return a list of Transactions calculated relative to the amount on date in reference balance.
     If references is a List of len>1, uses the chronologically *most recent* account balance.
-    If references is empty, the balance on the *earliest* date in transactions will be zero.
+    If references is empty, the end-of-day balance on the *earliest* date in transactions will be zero.
 
-    Design decision: Balances represent account balance at end of day. Therefore depending on the dates
-    in references vs transactions, the returned list may be one element longer than the input transactions list; 
-    the first element may be the balance before the first transaction, and the second would then be the 
-    balance after the first transaction in the input.
+    Design decisions: 
+    - Balances represent account balance at end of day. 
+    - Transactions are a delta. Include an "initial balance" to make the deltas more obvious. Also include
+    the reference balance - so the length of the return will be 2 longer than the `transactions` input arg.
 
     Parameters
     ----------
@@ -59,32 +59,21 @@ def relative_bal_by_date(references: List[Balance], transactions: List[Transacti
     else:
         ref = Balance(balance_date=sorted(transactions, key=lambda t: t.posted_date)[0].posted_date, amount = Decimal('0.00')) # Set balance for first transaction date to zero
 
-    # balances have to be cumulative relative to ref_bal, by date
+    # balances have to be cumulative relative to ref, by date
     transactions.sort(key=lambda a: a.posted_date)
 
-    # We handle relative balances differently if their date is before vs after the reference date.
-    # Before the reference date (earlier_trans), the account balance increases relative to the reference for every negative (debited) transaction - 
-    # because the new balance is the result of that previous transaction.
-    # After the reference date (later_trans), the account balance decreases after each debited transaction.
-    earlier_trans = [t for t in transactions if t.posted_date<=ref.balance_date] # Balances are for end of day
-    if len(earlier_trans) > 0:
-        # Add an extra initial balance for the first day:
-        earlier_bals_tuple = list(zip([earlier_trans[0].posted_date]+[a.posted_date for a in earlier_trans[:-1]], reversed(ref.amount-np.cumsum([a.amount for a in reversed(earlier_trans)])), [c.description for c in earlier_trans]))
-        earlier_bals = [Transaction(posted_date=d, amount=a, description=c) for d, a, c in earlier_bals_tuple]
-    else:
-        earlier_bals = []
-    
-    later_trans = [t for t in transactions if t.posted_date>ref.balance_date] 
-    if len(later_trans) > 0:
-        later_bals_tuple = list(zip([a.posted_date for a in later_trans], np.cumsum([a.amount for a in later_trans])+ref.amount, [c.description for c in later_trans]))
-        later_bals = [Transaction(posted_date=d, amount=a, description=c) for d, a, c in later_bals_tuple]
-    else:
-        later_bals = []
-    
-    if len(earlier_trans) > 0:
-        return earlier_bals + [Transaction(posted_date=earlier_trans[-1].posted_date, amount=ref.amount, description="Reference")] + later_bals
-    else:
-        return earlier_bals + later_bals
+    # First: Calculate the earliest balance. Earliest balance = reference - (sum of transactions up to that date)
+    trans_before_ref = [t for t in transactions if t.posted_date<=ref.balance_date] # Balances are for end of day, hence <= not <
+    earliest_bal = ref.amount - sum([t.amount for t in trans_before_ref])
+
+    # All relative transactions are then additions on this earliest balance. Include the reference, and then sort by date
+    rel_trans = [Transaction(posted_date=transactions[0].posted_date,amount=earliest_bal,description="Initial balance")]
+    running_bal = 0
+    for t in transactions:
+        rel_trans.append(Transaction(posted_date=t.posted_date, amount=earliest_bal+np.cumsum(running_bal+t.amount), description=t.description))
+        running_bal+=t.amount
+    rel_trans.append(Transaction(posted_date=ref.balance_date, amount=ref.amount, description="Reference"))
+    return sorted(rel_trans, key=lambda d: d.posted_date)
 
 def plot_balances(all_balances: List[Balance], calculated_balances: List[Transaction], block_bool:bool = True) -> None:
     """
