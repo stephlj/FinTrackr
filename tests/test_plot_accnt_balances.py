@@ -16,8 +16,8 @@ class TestPlotAccntBalances(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.bals = [Balance(balance_date=date(year=2025,month=7,day=5),amount=Decimal('5000.00')),
-                 Balance(balance_date=date(year=2025,month=9,day=1),amount=Decimal('2500.02'))
+        cls.bals = [Balance(balance_date=date(year=2025,month=7,day=5),amount=Decimal('5000.00')), # end of day!
+                 Balance(balance_date=date(year=2025,month=9,day=1),amount=Decimal('2250.02'))
                  ]
 
         cls.trans = [Transaction(posted_date=date(year=2025, month=7, day=5),amount=Decimal('-200.50'), description="Desc0"),
@@ -28,6 +28,18 @@ class TestPlotAccntBalances(unittest.TestCase):
                  Transaction(posted_date=date(year=2025,month=9,day=10), amount=Decimal('-250.00'), description="Desc5"),
                  Transaction(posted_date=date(year=2025,month=10,day=10), amount=Decimal('-500.00'), description="Desc6")
                  ]
+
+        # This is one of the examples in test_relative_bal_by_date
+        cls.calc_bals = [Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(2250.02+200.50+250.00-50.00+2050.98+499.00)), description="Initial balance"),
+                                    Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(2250.02+250.00-50.00+2050.98+499.00)), description="Desc0"),
+                                    Transaction(posted_date=date(year=2025,month=8,day=1), amount=Decimal(str(2250.02-50.00+2050.98+499.00)), description="Desc1"),
+                                    Transaction(posted_date=date(year=2025,month=8,day=10), amount=Decimal(str(2250.02+2050.98+499.00)), description="Desc2"),
+                                    Transaction(posted_date=date(year=2025,month=8,day=15), amount=Decimal(str(2250.02+499.00)), description="Desc3"),
+                                    Transaction(posted_date=date(year=2025,month=8,day=20), amount=Decimal(str(2250.02)), description="Desc4"),
+                                    Transaction(posted_date=date(year=2025, month=9, day=1), amount=Decimal('2250.02'), description="Reference"),
+                                    Transaction(posted_date=date(year=2025,month=9,day=10), amount=Decimal(str(2250.02-250.00)), description="Desc5"),
+                                    Transaction(posted_date=date(year=2025,month=10,day=10), amount=Decimal(str(2250.02-250.00-500.00)), description="Desc6")
+                                ]
 
     def test_relative_bal_by_date(self):
         # Check relative to zero (which will be earlist transaction date, but EOD)
@@ -48,15 +60,15 @@ class TestPlotAccntBalances(unittest.TestCase):
         # Check relative to a single date in the middle, between transaction posted dates
         rel_bals_2 = plot.relative_bal_by_date(references = [self.bals[-1]], transactions = self.trans)
         self.assertEqual(rel_bals_2, 
-                        [Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(2500.02+200.50+250.00-50.00+2050.98+499.00)), description="Initial balance"),
-                            Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(2500.02+250.00-50.00+2050.98+499.00)), description="Desc0"),
-                            Transaction(posted_date=date(year=2025,month=8,day=1), amount=Decimal(str(2500.02-50.00+2050.98+499.00)), description="Desc1"),
-                            Transaction(posted_date=date(year=2025,month=8,day=10), amount=Decimal(str(2500.02+2050.98+499.00)), description="Desc2"),
-                            Transaction(posted_date=date(year=2025,month=8,day=15), amount=Decimal(str(2500.02+499.00)), description="Desc3"),
-                            Transaction(posted_date=date(year=2025,month=8,day=20), amount=Decimal(str(2500.02)), description="Desc4"),
-                            Transaction(posted_date=date(year=2025, month=9, day=1), amount=Decimal('2500.02'), description="Reference"),
-                            Transaction(posted_date=date(year=2025,month=9,day=10), amount=Decimal(str(2500.02-250.00)), description="Desc5"),
-                            Transaction(posted_date=date(year=2025,month=10,day=10), amount=Decimal(str(2500.02-250.00-500.00)), description="Desc6")
+                        [Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(2250.02+200.50+250.00-50.00+2050.98+499.00)), description="Initial balance"),
+                            Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(2250.02+250.00-50.00+2050.98+499.00)), description="Desc0"),
+                            Transaction(posted_date=date(year=2025,month=8,day=1), amount=Decimal(str(2250.02-50.00+2050.98+499.00)), description="Desc1"),
+                            Transaction(posted_date=date(year=2025,month=8,day=10), amount=Decimal(str(2250.02+2050.98+499.00)), description="Desc2"),
+                            Transaction(posted_date=date(year=2025,month=8,day=15), amount=Decimal(str(2250.02+499.00)), description="Desc3"),
+                            Transaction(posted_date=date(year=2025,month=8,day=20), amount=Decimal(str(2250.02)), description="Desc4"),
+                            Transaction(posted_date=date(year=2025, month=9, day=1), amount=Decimal('2250.02'), description="Reference"),
+                            Transaction(posted_date=date(year=2025,month=9,day=10), amount=Decimal(str(2250.02-250.00)), description="Desc5"),
+                            Transaction(posted_date=date(year=2025,month=10,day=10), amount=Decimal(str(2250.02-250.00-500.00)), description="Desc6")
                             ]
                          )
 
@@ -106,32 +118,32 @@ class TestPlotAccntBalances(unittest.TestCase):
                          )
         
         # Check relative to a single date earlier than the earliest transaction
-        rel_bals_6 = plot.relative_bal_by_date(references=[Balance(balance_date=date(year=2025, month=7, day=1),amount=Decimal('5000.00'))], transactions=self.trans)
+        rel_bals_6 = plot.relative_bal_by_date(references=[Balance(balance_date=date(year=2025, month=7, day=1),amount=Decimal(str(5000.00+200.50)))], transactions=self.trans)
         self.assertEqual(rel_bals_6, 
-                        [Transaction(posted_date=date(year=2025, month=7, day=1), amount=Decimal('5000.00'), description="Reference"), 
-                            Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal('5000.00'), description="Initial balance"),
-                            Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(5000.00-200.50)), description="Desc0"),
-                            Transaction(posted_date=date(year=2025,month=8,day=1), amount=Decimal(str(5000.00-200.50-250.00)), description="Desc1"),
-                            Transaction(posted_date=date(year=2025,month=8,day=10), amount=Decimal(str(5000.00-200.50-250.00+50.00)), description="Desc2"),
-                            Transaction(posted_date=date(year=2025,month=8,day=15), amount=Decimal(str(5000.00-200.50-250.00+50.00-2050.98)), description="Desc3"),
-                            Transaction(posted_date=date(year=2025,month=8,day=20), amount=Decimal(str(5000.00-200.50-250.00+50.00-2050.98-499.00)), description="Desc4"),
-                            Transaction(posted_date=date(year=2025,month=9,day=10), amount=Decimal(str(5000.00-200.50-250.00+50.00-2050.98-499.00-250.00)), description="Desc5"),
-                            Transaction(posted_date=date(year=2025,month=10,day=10), amount=Decimal(str(5000.00-200.50-250.00+50.00-2050.98-499.00-250.00-500.00)), description="Desc6")
+                        [Transaction(posted_date=date(year=2025, month=7, day=1), amount=Decimal(str(5000.00+200.50)), description="Reference"), 
+                            Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(5000.00+200.50)), description="Initial balance"),
+                            Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str('5000.00')), description="Desc0"),
+                            Transaction(posted_date=date(year=2025,month=8,day=1), amount=Decimal(str(5000.00-250.00)), description="Desc1"),
+                            Transaction(posted_date=date(year=2025,month=8,day=10), amount=Decimal(str(5000.00-250.00+50.00)), description="Desc2"),
+                            Transaction(posted_date=date(year=2025,month=8,day=15), amount=Decimal(str(5000.00-250.00+50.00-2050.98)), description="Desc3"),
+                            Transaction(posted_date=date(year=2025,month=8,day=20), amount=Decimal(str(5000.00-250.00+50.00-2050.98-499.00)), description="Desc4"),
+                            Transaction(posted_date=date(year=2025,month=9,day=10), amount=Decimal(str(5000.00-250.00+50.00-2050.98-499.00-250.00)), description="Desc5"),
+                            Transaction(posted_date=date(year=2025,month=10,day=10), amount=Decimal(str(5000.00-250.00+50.00-2050.98-499.00-250.00-500.00)), description="Desc6")
                             ]
                          )
 
         # Check relative to the most recent date in a list
         rel_bals_7 = plot.relative_bal_by_date(references=self.bals,transactions=self.trans)
         self.assertEqual(rel_bals_7, 
-                        [Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(2500.02+200.50+250.00-50.00+2050.98+499.00)), description="Initial balance"),
-                            Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(2500.02+250.00-50.00+2050.98+499.00)), description="Desc0"),
-                            Transaction(posted_date=date(year=2025,month=8,day=1), amount=Decimal(str(2500.02-50.00+2050.98+499.00)), description="Desc1"),
-                            Transaction(posted_date=date(year=2025,month=8,day=10), amount=Decimal(str(2500.02+2050.98+499.00)), description="Desc2"),
-                            Transaction(posted_date=date(year=2025,month=8,day=15), amount=Decimal(str(2500.02+499.00)), description="Desc3"),
-                            Transaction(posted_date=date(year=2025,month=8,day=20), amount=Decimal(str(2500.02)), description="Desc4"),
-                            Transaction(posted_date=date(year=2025, month=9, day=1), amount=Decimal('2500.02'), description="Reference"),
-                            Transaction(posted_date=date(year=2025,month=9,day=10), amount=Decimal(str(2500.02-250.00)), description="Desc5"),
-                            Transaction(posted_date=date(year=2025,month=10,day=10), amount=Decimal(str(2500.02-250.00-500.00)), description="Desc6")
+                        [Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(2250.02+200.50+250.00-50.00+2050.98+499.00)), description="Initial balance"),
+                            Transaction(posted_date=date(year=2025, month=7, day=5), amount=Decimal(str(2250.02+250.00-50.00+2050.98+499.00)), description="Desc0"),
+                            Transaction(posted_date=date(year=2025,month=8,day=1), amount=Decimal(str(2250.02-50.00+2050.98+499.00)), description="Desc1"),
+                            Transaction(posted_date=date(year=2025,month=8,day=10), amount=Decimal(str(2250.02+2050.98+499.00)), description="Desc2"),
+                            Transaction(posted_date=date(year=2025,month=8,day=15), amount=Decimal(str(2250.02+499.00)), description="Desc3"),
+                            Transaction(posted_date=date(year=2025,month=8,day=20), amount=Decimal(str(2250.02)), description="Desc4"),
+                            Transaction(posted_date=date(year=2025, month=9, day=1), amount=Decimal('2250.02'), description="Reference"),
+                            Transaction(posted_date=date(year=2025,month=9,day=10), amount=Decimal(str(2250.02-250.00)), description="Desc5"),
+                            Transaction(posted_date=date(year=2025,month=10,day=10), amount=Decimal(str(2250.02-250.00-500.00)), description="Desc6")
                             ]
                          )
         
@@ -141,22 +153,12 @@ class TestPlotAccntBalances(unittest.TestCase):
 
     def test_plot_balances(self):
         # Just a smoke test (does it run)
-        calc_bals = [Transaction(posted_date=date(year=2023, month=10, day=5), amount=Decimal(str(5000.00+250.00+250.00+550.05-50.00+250.00+200.50)), description="Desc0"), 
-                            Transaction(posted_date=date(year=2023,month=10,day=5), amount=Decimal(str(5000.00+250.00+250.00+550.05-50.00+250.00)), description="Desc1"), 
-                            Transaction(posted_date=date(year=2024,month=1,day=1), amount=Decimal(str(5000.00+250.00+250.00+550.05-50.00)), description="Desc2"),
-                            Transaction(posted_date=date(year=2024,month=1,day=1), amount=Decimal(str(5000.00+250.00+250.00+550.05)), description="Desc3"),
-                            Transaction(posted_date=date(year=2024,month=10,day=1), amount=Decimal(str(5000.00+250.00+250.00)), description="Desc4"),
-                            Transaction(posted_date=date(year=2025,month=9,day=10), amount=Decimal(str(5000.00+250.00)), description="Desc5"),
-                            Transaction(posted_date=date(year=2025,month=9,day=10), amount=Decimal('5000.00'), description="Reference"),
-                            Transaction(posted_date=date(year=2025,month=11,day=10), amount=Decimal(str(5000.00-500.00)), description="Desc6")
-                        ]
-
-        plot.plot_balances(all_balances=self.bals, calculated_balances=calc_bals, block_bool=False)
+        plot.plot_balances(all_balances=self.bals, calculated_balances=self.calc_bals, block_bool=False)
 
         plt.close('all') # may not need this, may get handled by pytest/unittest
 
         # Does it handle the no-balances case
-        plot.plot_balances(all_balances=[],calculated_balances=calc_bals, block_bool=False)
+        plot.plot_balances(all_balances=[],calculated_balances=self.calc_bals, block_bool=False)
         plt.close('all')
 
     
