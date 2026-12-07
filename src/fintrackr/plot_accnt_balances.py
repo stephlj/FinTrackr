@@ -65,13 +65,13 @@ def relative_bal_by_date(references: List[Balance], transactions: List[Transacti
     # First: Calculate the earliest balance. Earliest balance = reference - (sum of transactions up to that date)
     trans_before_ref = [t for t in transactions if t.posted_date<=ref.balance_date] # Balances are for end of day, hence <= not <
     earliest_bal = ref.amount - sum([t.amount for t in trans_before_ref])
-
+    
     # All relative transactions are then additions on this earliest balance. Include the reference, and then sort by date
     rel_trans = [Transaction(posted_date=transactions[0].posted_date,amount=earliest_bal,description="Initial balance")]
-    running_bal = 0
+    running_bal = Decimal('0.00')
     for t in transactions:
-        rel_trans.append(Transaction(posted_date=t.posted_date, amount=earliest_bal+np.cumsum(running_bal+t.amount), description=t.description))
         running_bal+=t.amount
+        rel_trans.append(Transaction(posted_date=t.posted_date, amount=earliest_bal+running_bal, description=t.description))
     rel_trans.append(Transaction(posted_date=ref.balance_date, amount=ref.amount, description="Reference"))
     return sorted(rel_trans, key=lambda d: d.posted_date)
 

@@ -324,6 +324,7 @@ class TestDBIntegrations(unittest.TestCase):
             db_conn.execute_action(
                 "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
                 (date(year=2008, month=9, day=9), Decimal('-55.00'), 'Safeway', metadatum_id))
+
         # A does-it-run test:
         plot_accnt_balances(
             accnt_name = accnt, 
