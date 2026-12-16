@@ -94,7 +94,7 @@ class DataLoader:
         try:
             num_new_balances = self.conn.add_balances_from_staging(accnt_name = accnt)
         except psql_errors.UniqueViolation as e:
-            self._logger.error(f"Insertion into balances table under account {accnt} failed; all balances are already in the db (exception: {e})")
+            self._logger.error(f"Insertion into balances table under account {accnt} failed; duplicate balances (in file or between file and db) are present (exception: {e})")
             raise
         except psql_errors.NotNullViolation as e:
             self._logger.error(f"Insertion into balances table failed with exception {e}; check account name {accnt} exists in db")
