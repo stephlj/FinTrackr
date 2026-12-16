@@ -180,10 +180,10 @@ class TestFinDB(unittest.TestCase):
             (date(year=1978, month=8, day=8), Decimal('-50.00'), 'Safeway', metadatum_id))
         self.FinDB.execute_action(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-            (date(year=1978, month=8, day=8), Decimal('-400.00'), 'Rent', metadatum_id))
+            (date(year=1979, month=9, day=9), Decimal('-55.00'), 'Safeway', metadatum_id))
         self.FinDB.execute_action(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-            (date(year=1979, month=9, day=9), Decimal('-55.00'), 'Safeway', metadatum_id))
+            (date(year=1978, month=8, day=8), Decimal('-400.00'), 'Rent', metadatum_id))
         
         # Try all 3 entries,  inclusive
         trans = self.FinDB.get_transactions_in_date_range(
@@ -193,6 +193,7 @@ class TestFinDB(unittest.TestCase):
         self.assertEqual(len(trans), 3)
         trans.sort(key=lambda t: t.posted_date)
         self.assertEqual(trans[-1].amount, Decimal('-55.00'), "get_transactions_in_date_range did not return correct transaction amount")
+        self.assertEqual(trans[-1].description, 'Safeway', "get_transactions_in_date_range did not return correct description")
         
         # Test for inclusivity on one end
         trans2 = self.FinDB.get_transactions_in_date_range(
@@ -218,8 +219,6 @@ class TestFinDB(unittest.TestCase):
         self.assertEqual(len(trans4), 3)
         trans4.sort(key=lambda t: t.posted_date)
         self.assertEqual(trans4[-1].amount, Decimal('-55.00'), "get_transactions_in_date_range did not return correct amount for unsorted date range")
-
-        #TODO Test description is carried through properly
 
         # Test non-date type fails
         with self.assertRaises(TypeError):
