@@ -7,7 +7,6 @@
 
 import unittest
 import os, subprocess
-import pandas as pd
 
 from datetime import date
 from decimal import Decimal
@@ -25,7 +24,7 @@ from utils_for_tests import TEST_CONFIG_PATH, TEST_DATA_PATH, config_params_for_
 class TestDBIntegrations(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Make a test db; note that these DO NOT test fin_init and add_fin_user.
+        # Make a test db; note that these DO test fin_init and add_fin_user.
         cls.params = config_params_for_tests(test_config_path=TEST_CONFIG_PATH)
 
         fin_init(admin_pw=cls.params["owner_pw"], path_to_config=cls.params["config_path"])

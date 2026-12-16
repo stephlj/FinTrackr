@@ -6,8 +6,6 @@
 # Copyright (c) 2025, 2026 Stephanie Johnson
 
 import unittest
-import os
-import pandas as pd
 
 from datetime import date
 from psycopg import errors as psql_errors
@@ -17,7 +15,7 @@ import dbcommons.testing_utils as utils
 from fintrackr.utils import SCHEMA_PATH # We test against the real schema (but a fresh db)
 from fintrackr.fin_db import FinDB
 
-from utils_for_tests import TEST_CONFIG_PATH, TEST_DATA_PATH
+from utils_for_tests import TEST_CONFIG_PATH
 
 class TestFinDB(unittest.TestCase):
     @classmethod
