@@ -4,7 +4,7 @@
 
 Users provide csvs of transactions (e.g. downloaded credit card statements from your bank).
 
-FinTrackr will then classify each transaction (expense or income) by category (groceries, eating out, etc) and whether the expense is recurring, and on what frequency. Initially classification will be manual, but v2 will use an ML model (classical or local LLM, TBD).
+FinTrackr will then classify each transaction (expense or income) by category (groceries, eating out, etc) and whether the expense is recurring, and on what frequency. Initially classification will be manual, but v2 will use an ML model (classical or small local LLM, TBD).
 
 Security: the database runs locally, nothing leaves your machine.
 
@@ -71,7 +71,7 @@ Transaction Date,Post Date,Description,Category,Type,Amount,Memo
 03/10/2026,03/12/2026,Local Coffee Bar,Food & Drink,Sale,-3.50,
 ```
 
-No header, adds nothing to config:
+No header (config section irrelevant):
 ```
 09/10/2025,-26.57,*,,Safeway
 08/21/2025,-100.00,*,128,CHECK # 128
@@ -133,7 +133,7 @@ Install PostgreSQL (TODO add more install instructions).
 
 Configure db name, input file headers, etc in `src/fintrackr/config.yml`.
 
-Run (TODO add testing coverage for CLI version of init_db and other scripts)
+Run
 
 ```
 python ./src/fintrackr/init_db.py <database admin password>
@@ -176,21 +176,7 @@ The DBCommons dependency isn't published to PyPI, so `pyproject.toml` installs i
 
 Tests use `unittest` and are run with `pytest`. (For quick debugging: Add `-s` or `--capture=no` to print print statements to console.)
 
-Quick manual testing/debugging setup using the tools in `testing_utils.py`: TODO update
-
-```
-import fintrackr.testing_utils as utils
-params = utils.config_params()
-FinDB = utils.set_up_test_DB(params=params)
-```
-
-When done, run:
-
-```
-tear_down_test_DB(db_conn = FinDB, params = params)
-```
-
-To regenerate the schema diagram, run `python src/fintrackr/SQL_to_EDL.py src/fintrackr/schema.sql`. A file `schema_EDL.txt` will appear in `src/fintrackr`.
+To regenerate the schema diagram, run `SQL_to_EDL.py` (as a script) or `convert_to_EDL` from `SQL_to_EDL.py` in DBCommons. A file `schema_EDL.txt` will appear in `src/fintrackr`.
 
 ## TODO 
 - Log a warning if an uploaded transaction file has no overlap with transactions already in db?

@@ -1,6 +1,3 @@
-# fin_db.py
-#
-# Copyright (c) 2025 Stephanie Johnson
 """
 Class that connects to the database and manages interactions with it.
 
