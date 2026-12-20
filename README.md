@@ -1,12 +1,10 @@
 # FinTrackr: Personal finances and budgeting app
 
-## Inputs
-
-Users provide csvs of transactions (e.g. downloaded credit card statements from your bank).
+Users provide csvs of transactions (e.g. downloaded credit card statements from your bank), and, optionally, balances for accounts.
 
 FinTrackr will then classify each transaction (expense or income) by category (groceries, eating out, etc) and whether the expense is recurring, and on what frequency. Initially classification will be manual, but v2 will use an ML model (classical or small local LLM, TBD).
 
-Security: the database runs locally, nothing leaves your machine.
+Security: the database and categorizations run locally.
 
 ## Example usage
 
@@ -23,13 +21,15 @@ Balances and transactions are logged for particular accounts (e.g., "primary cre
 
 To add an account, in the terminal, run:
 ```
-python ./src/fintrackr/add_account.py <account_name> <username> <pw>
+python ./src/fintrackr/add_account.py <account_name> <username> [<server IP>]
 ```
 
 where:
 - `<account_name>` is the name of the account to add (case-insensitive - you can't have two accounts of the same name but different case)
+- `<username>` to connect to the db (see below for how to set up)
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
 
-- `<username>` and `<pw>` to connect to the db (see below for how to set up).
+You'll be prompted for the password associated with `<username>`.
 
 ### Log transactions in the db
 
@@ -38,7 +38,7 @@ To log a list of transactions (amounts on dates, with text description provided 
 in the terminal, run
 
 ``` 
-python ./src/fintrackr/load_transactions.py <account_name> <filepath> <username> <pw>
+python ./src/fintrackr/load_transactions.py <account_name> <filepath> <username> [<server IP>]
 ```
 
 where:
@@ -47,7 +47,11 @@ where:
 - `<filepath>` is the full path to a csv with columns representing date, transactions amounts, and description.
 Since this csv is determined by the bank, we tolerate multiple formats (see below).
 
-- `<username>` and `<pw>` to connect to the db (see below for how to set up).
+- `<username>` to connect to the db
+
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
+
+You'll be prompted for the password associated with `<username>`.
 
 If your bank's csv has a header, specify the headers for columns represented posted date, amount, and description
 in the config. If you have data from multiple banks with different formats, you can provide a list of options for each
@@ -94,7 +98,7 @@ To log a list of account balances (amounts on dates) into the db from a csv:
 in the terminal, run
 
 ``` 
-python ./src/fintrackr/load_balances.py <account_name> <filepath> <username> <pw>
+python ./src/fintrackr/load_balances.py <account_name> <filepath> <username> [<server IP>]
 ```
 
 where:
@@ -102,7 +106,11 @@ where:
 
 - `<filepath>` is the full path to a csv with columns representing date and amount. 
 
-- `<username>` and `<pw>` to connect to the db (see below for how to set up).
+- `<username>` to connect to the db
+
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
+
+You'll be prompted for the password associated with `<username>`.
 
 Since these are user-generated (not from a bank), we insist they have a header with columns `balance_date` 
 and `amount` (case insensitive). We also don't allow duplicates - if there are any duplicate entries with existing ones
@@ -115,7 +123,7 @@ more is considerd a duplicate.)
 In the terminal, run
 
 ``` 
-python ./src/fintrackr/plot_accnt_balances.py <account_name> <start_date> <end_date> <username> <pw>
+python ./src/fintrackr/plot_accnt_balances.py <account_name> <start_date> <end_date> <username> [<server IP>]
 ```
 
 where:
@@ -124,24 +132,34 @@ where:
 - Account balances will be plotted between `<start_date>` and `<end_date>`. Balances logged in the db will be plotted,
 as well as balances calculated as a result of all logged transactions on that account, between the specified dates.
 
-- `<username>` and `<pw>` to connect to the db (see below for how to set up).
+- `<username>` to connect to the db
+
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
+
+You'll be prompted for the password associated with `<username>`.
 
 
 ## Getting started
 
-Install PostgreSQL (TODO add more install instructions).
+Install PostgreSQL. If you install with Homebrew on a Mac, the default connection is `trust`, which we don't want. Open the file: `/opt/homebrew/var/postgresql@17/pg_hba.conf`, and replace the 6 lines that end in "trust" with:
+```
+local   all   all                  peer
+host    all   all   127.0.0.1/32   scram-sha-256
+host    all   all   ::1/128        scram-sha-256
+```
+Save the file and restart Postgres (`brew services restart postgresql@17`).
 
 Configure db name, input file headers, etc in `src/fintrackr/config.yml`.
 
-Run
+On the machine that will host the db, run:
 
 ```
 python ./src/fintrackr/init_db.py <database admin password>
 ```
 
-from the command line. A bunch of `CREATE` statements should print. This creates the Fintrackr database with owner name `fintrackr_admin` and the login password for `fintrackr_admin` that you specify. `fintrackr_admin` can create the database and create users. Admin name and db name are specified in the `config.yml` file.
+A bunch of `CREATE` statements should print. This creates the Fintrackr database with owner name `fintrackr_admin` and the login password for `fintrackr_admin` that you specify. `fintrackr_admin` can create the database and create users. Admin name and db name are specified in the `config.yml` file.
 
-Add new users with:
+Add new users with: (again, run on the machine with the db)
 
 ```
 python ./src/fintrackr/add_user.py <new user name> <new user password> <db admin password>
