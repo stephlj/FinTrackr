@@ -22,6 +22,7 @@ jobs:
       run: |
         sudo systemctl start postgresql.service
         pg_isready
+        sudo -u postgres psql -Atc "SELECT type, database, user_name, address, auth_method FROM pg_hba_file_rules;"
         sudo -u postgres createuser -s -d -r -w runner
     
     - name: Checkout code

@@ -18,9 +18,9 @@ from fintrackr.fin_dataclasses import Transaction, Balance, BAL_COL_NAMES, TRANS
 logger = logging.getLogger(__name__)
 
 class FinDB(DBConn):
-    def __init__(self, user: str, pw: str, db_name: str):
+    def __init__(self, user: str, db_name: str, pw: str | None = None, host: str="localhost"):
         # Use super() because I've now override base class init
-        super().__init__(user=user, pw=pw, db_name=db_name)
+        super().__init__(user=user, db_name=db_name, pw=pw, host=host)
         self.user = user
         self._logger = logging.getLogger(__name__)
     

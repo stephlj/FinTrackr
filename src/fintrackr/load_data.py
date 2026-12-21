@@ -20,7 +20,7 @@ from fintrackr.reformat_inputs import reformat_csv
 from fintrackr.fin_dataclasses import Balance, Transaction, BAL_COL_DEFS, TRANS_COL_DEFS
 
 class DataLoader:
-    def __init__(self, user: str, pw: str, db_config: str=""):
+    def __init__(self, user: str, pw: str | None=None, db_config: str="", host: str="localhost"):
         if db_config=='':
             self.db_config = CONFIG_PATH
         else:
@@ -30,7 +30,7 @@ class DataLoader:
             config = yaml.safe_load(config_file)
             self.db_name = config["db"]["db_name"]
 
-        self.conn = FinDB(user=user, pw=pw, db_name=self.db_name)
+        self.conn = FinDB(user=user, pw=pw, db_name=self.db_name, host=host)
 
         self._logger = logging.getLogger(__name__)
 

@@ -2,7 +2,7 @@
 #
 # Copyright (c) 2026 Stephanie Johnson
 
-import sys
+import sys, getpass
 import logging
 
 from dbcommons.add_user import add_user
@@ -15,11 +15,17 @@ def add_fin_user(name: str, pw: str, admin_pw: str, path_to_config: str=CONFIG_P
 if __name__ == "__main__":
     logger = logging.getLogger(__name__)
 
-    if len(sys.argv) != 4:
-        raise ValueError("add_user takes 3 args: new user name, new user pw, admin pw")
+    if len(sys.argv) != 2:
+        raise ValueError("add_user takes 1 arg: new user name")
     
     logging.basicConfig(level="INFO", format=DEFAULT_LOGGING_FORMAT)
-    
-    add_fin_user(name=sys.argv[1], pw=sys.argv[2], admin_pw=sys.argv[3])
 
-    logger.info(f"Added new user with username {sys.argv[1]}")
+    new_user_name = sys.argv[1]
+    new_user_pw = getpass.getpass(f"Choose a password for {new_user_name}: ")
+    if getpass.getpass("Type it again to confirm: ") != new_user_pw:
+        sys.exit("Passwords didn't match; aborting add_user")
+    admin_pw = getpass.getpass("FinTrackr admin password: ")
+
+    add_fin_user(name=new_user_name, pw=new_user_pw, admin_pw=admin_pw)
+
+    logger.info(f"Added new user with username {new_user_name}")

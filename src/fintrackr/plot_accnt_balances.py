@@ -118,7 +118,7 @@ def plot_balances(all_balances: List[Balance], calculated_balances: List[Transac
 
     plt.show(block=block_bool) # Block=false makes CI not block
 
-def plot_accnt_balances(accnt_name: str, date_range: List[date], username: str, pw: str, db_config: str = '', block_bool: bool=True) -> None:
+def plot_accnt_balances(accnt_name: str, date_range: List[date], username: str, pw: str | None=None, db_config: str = '', host: str = "localhost", block_bool: bool=True) -> None:
     """
     Plot specified account data within date range.
     If no point-in-time account balance is saved in the db, 
@@ -137,11 +137,13 @@ def plot_accnt_balances(accnt_name: str, date_range: List[date], username: str, 
         Date range to plot
     username : str
         username to use to connect to db
-    pw : str
-        pw to use to connect to db
+    pw : str, optional
+        pw to use to connect to db. If not given, asked for in the terminal
     db_config : str, optional
         path to config file for db.
         Will use default in utils if not specified.
+    host : str, optional
+        machine the db is on; "localhost" (the default) for this machine
 
     Returns
     -------
@@ -155,7 +157,7 @@ def plot_accnt_balances(accnt_name: str, date_range: List[date], username: str, 
         config = yaml.safe_load(config_file)
         db_name = config["db"]["db_name"]
 
-    with FinDB(user=username, pw=pw, db_name=db_name) as db_conn:
+    with FinDB(user=username, pw=pw, db_name=db_name, host=host) as db_conn:
         balances = db_conn.get_balances_in_date_range(accnt_name=accnt_name, date_range=date_range)  
         transactions = db_conn.get_transactions_in_date_range(accnt_name=accnt_name, date_range=date_range)
 
@@ -166,11 +168,12 @@ def plot_accnt_balances(accnt_name: str, date_range: List[date], username: str, 
 if __name__ == "__main__":
     logging.basicConfig(level="INFO", format=DEFAULT_LOGGING_FORMAT)
 
-    if len(sys.argv) != 6:
-        raise TypeError("plot_accnt_balances.py takes exactly 5 input args: (1) account name to plot balances of; (2) earliest date; (3) latest date; (4) db username; (5) db pw")
+    if len(sys.argv) not in (5,6):
+        raise TypeError("plot_accnt_balances.py takes 4 or 5 input args: (1) account name to plot balances of; (2) earliest date; (3) latest date; (4) db username; (5) optionally: address of the machine the db is on (default: this machine)")
 
+    host = sys.argv[5] if len(sys.argv) == 6 else "localhost"
     plot_accnt_balances(accnt_name = sys.argv[1], 
                         date_range = [datetime.strptime(sys.argv[2], date_format).date(), 
                                       datetime.strptime(sys.argv[3], date_format).date()], 
                         username = sys.argv[4], 
-                        pw = sys.argv[5])
+                        host=host)
