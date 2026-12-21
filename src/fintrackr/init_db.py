@@ -2,7 +2,7 @@
 #
 # Copyright (c) 2026 Stephanie Johnson
 
-import sys
+import sys, getpass
 import logging
 
 from dbcommons.init_db import init_db
@@ -15,9 +15,13 @@ def fin_init(admin_pw: str, path_to_config: str=CONFIG_PATH)->None:
 if __name__ == "__main__":
     logger = logging.getLogger(__name__)
 
-    if len(sys.argv) != 2:
-        raise ValueError("fin_init takes only one arg: owner pw")
+    if len(sys.argv) != 1:
+        raise ValueError("fin_init takes no args")
     
     logging.basicConfig(level="INFO", format=DEFAULT_LOGGING_FORMAT)
+
+    admin_pw = getpass.getpass("Choose a password for the FinTrackr admin account: ")
+    if getpass.getpass("Type it again to confirm: ") != admin_pw:
+        sys.exit("Passwords didn't match; aborting initialization")
     
-    fin_init(admin_pw=sys.argv[1])
+    fin_init(admin_pw=admin_pw)

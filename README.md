@@ -141,7 +141,9 @@ You'll be prompted for the password associated with `<username>`.
 
 ## Getting started
 
-Install PostgreSQL. If you install with Homebrew on a Mac, the default connection is `trust`, which we don't want. Open the file: `/opt/homebrew/var/postgresql@17/pg_hba.conf`, and replace the 6 lines that end in "trust" with:
+### Set up database
+
+On the machine that will host the database: Install PostgreSQL. If you install with Homebrew on a Mac, the default connection is `trust`, which we don't want. Open the file: `/opt/homebrew/var/postgresql@17/pg_hba.conf`, and replace the 6 lines that end in "trust" with:
 ```
 local   all   all                  peer
 host    all   all   127.0.0.1/32   scram-sha-256
@@ -149,13 +151,12 @@ host    all   all   ::1/128        scram-sha-256
 ```
 Save the file and restart Postgres (`brew services restart postgresql@17`).
 
-Configure db name, input file headers, etc in `src/fintrackr/config.yml`.
-
-On the machine that will host the db, run:
+Run (on the machine hosting the db):
 
 ```
-python ./src/fintrackr/init_db.py <database admin password>
+python ./src/fintrackr/init_db.py
 ```
+You will be prompted to create (and confirm) an admin password (for the admin account named in the config file).
 
 A bunch of `CREATE` statements should print. This creates the Fintrackr database with owner name `fintrackr_admin` and the login password for `fintrackr_admin` that you specify. `fintrackr_admin` can create the database and create users. Admin name and db name are specified in the `config.yml` file.
 
@@ -166,6 +167,16 @@ python ./src/fintrackr/add_user.py <new user name> <new user password> <db admin
 ```
 
 Users are associated with data they add to the database. They can modify all tables but can't create users/roles; therefore the db owner's password must be passed so the admin can create the new user.
+
+### Running FinTrackr
+
+Configure db name, input file headers, etc in `src/fintrackr/config.yml`.
+
+If you're on a machine that connects to a server hosting the db (but doesn't host the db itself), you don't need to install PostgreSQL. To use `psql` directly, optionally install just the command-line tools:
+- Mac: `brew install libpq`, then add its tools to your PATH: `echo 'export PATH="/opt/homebrew/opt/libpq/bin:$PATH"' >> ~/.zshrc` (Apple Silicon; run `brew info libpq` for the path on Intel Macs)
+- Linux: `sudo apt install postgresql-client`
+- Windows: run the PostgreSQL installer and choose only "Command Line Tools", then add its `bin` folder to your PATH
+
 
 ## Dev
 
