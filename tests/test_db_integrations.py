@@ -6,7 +6,10 @@
 # Copyright (c) 2025, 2026 Stephanie Johnson
 
 import unittest
-import os, subprocess
+import os
+import psycopg
+
+import dbcommons.testing_utils as utils
 
 from datetime import date
 from decimal import Decimal
@@ -34,17 +37,18 @@ class TestDBIntegrations(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.dl.close()
+        # Close the connection, then delete the testing db and users
+        utils.tear_down_test_DB(db_conn=cls.dl, params=cls.params)
+        
+    # We put these pw tests here instead of in test_fin_db since we go through the actual db init path here
+    def test_wrong_pw_rejected(self):
+        with self.assertRaises(psycopg.OperationalError):
+            FinDB(user=self.params["user"], pw="wrong", db_name=self.params["test_db_name"])
 
-        # Delete testing db
-        exit_code = subprocess.run(["dropdb", cls.params["test_db_name"]])
-        exit_code2 = subprocess.run(["dropuser",cls.params["user"]])
-        exit_code3 = subprocess.run(["dropuser",cls.params["test_owner"]])
-
-        # We put these at the end to ensure teardown completes even if one of these fails.
-        assert exit_code.returncode==0, "Failed to remove testing db, must now remove manually"
-        assert exit_code2.returncode==0, "Failed to remove testing user, must now remove manually"
-        assert exit_code3.returncode==0, "Failed to remove testing db owner, must now remove manually"
+    def test_no_pw_raises(self):
+        # No pw passed and no terminal to prompt in: should fail, not hang waiting for input
+        with self.assertRaises(psycopg.OperationalError):
+            FinDB(user=self.params["user"], db_name=self.params["test_db_name"])
     
     def test_load_data_add_balances(self):
         bals = [Balance(balance_date=date(year=2026,month=6,day=5), amount=Decimal('2001.20')), 
