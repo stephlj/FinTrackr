@@ -163,8 +163,9 @@ A bunch of `CREATE` statements should print. This creates the Fintrackr database
 Add new users with: (again, run on the machine with the db)
 
 ```
-python ./src/fintrackr/add_user.py <new user name> <new user password> <db admin password>
+python ./src/fintrackr/add_user.py <new user name>
 ```
+You will be prompted to create (and confirm) the new user password, and for the password for the admin account named in the config file.
 
 Users are associated with data they add to the database. They can modify all tables but can't create users/roles; therefore the db owner's password must be passed so the admin can create the new user.
 
@@ -210,8 +211,6 @@ To regenerate the schema diagram, run `SQL_to_EDL.py` (as a script) or `convert_
 ## TODO 
 - Log a warning if an uploaded transaction file has no overlap with transactions already in db?
 - Upgrade to pytest 9 to support subtest
-- Enforce passwords
-- Improve password handling - see TODO in DBCommons, also: Passwords passed as command-line arguments end up in your shell history. Read them from an environment variable or prompt with getpass.
 - Possibly need to change permissions so that two users can see the same accounts/tables
 - In tests: Use Decimal literals rather than string conversion of floats (may not be cross-platform stable)
 - Automatically infer transactions to ignore (e.g. credit card payments from checking account, if have both lists of transactions and can compare)?
