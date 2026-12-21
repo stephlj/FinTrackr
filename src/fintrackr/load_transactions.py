@@ -15,7 +15,7 @@ if __name__ == "__main__":
     logger = logging.getLogger(__name__)
 
     if len(sys.argv) not in (4,5):
-        raise TypeError("load_transactions takes 4 or 5 input args: (1) account name; (2) path to csv of transactions; (3) db username; (4) optionally: address of the machine the db is on (default: this machine)")
+        raise TypeError("load_transactions takes 3 or 4 input args: (1) account name; (2) path to csv of transactions; (3) db username; (4) optionally: address of the machine the db is on (default: this machine)")
 
     host = sys.argv[4] if len(sys.argv) == 5 else "localhost"
     filepath_base = os.path.split(sys.argv[2])[0]

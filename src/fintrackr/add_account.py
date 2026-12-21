@@ -15,7 +15,7 @@ if __name__ == "__main__":
     logger = logging.getLogger(__name__)
 
     if len(sys.argv) not in (3,4):
-        raise TypeError("add_account takes 3 or 4 input args: (1) name of account to add; (2) db username; (3) optionally: address of the machine the db is on (default: this machine)")
+        raise TypeError("add_account takes 2 or 3 input args: (1) name of account to add; (2) db username; (3) optionally: address of the machine the db is on (default: this machine)")
 
     host = sys.argv[3] if len(sys.argv) == 4 else "localhost"
     logging.basicConfig(level="INFO", format=DEFAULT_LOGGING_FORMAT)

@@ -141,6 +141,8 @@ You'll be prompted for the password associated with `<username>`.
 
 ## Getting started
 
+Configure db name, admin name, input file headers, etc in `src/fintrackr/config.yml`.
+
 ### Set up database
 
 On the machine that will host the database: Install PostgreSQL. If you install with Homebrew on a Mac, the default connection is `trust`, which we don't want. Open the file: `/opt/homebrew/var/postgresql@17/pg_hba.conf`, and replace the 6 lines that end in "trust" with:
@@ -167,11 +169,9 @@ python ./src/fintrackr/add_user.py <new user name>
 ```
 You will be prompted to create (and confirm) the new user password, and for the password for the admin account named in the config file.
 
-Users are associated with data they add to the database. They can modify all tables but can't create users/roles; therefore the db owner's password must be passed so the admin can create the new user.
+Users are associated with data they add to the database. They can modify all tables but can't create users/roles; therefore the db owner's password must be entered so the admin can create the new user.
 
 ### Running FinTrackr
-
-Configure db name, input file headers, etc in `src/fintrackr/config.yml`.
 
 If you're on a machine that connects to a server hosting the db (but doesn't host the db itself), you don't need to install PostgreSQL. To use `psql` directly, optionally install just the command-line tools:
 - Mac: `brew install libpq`, then add its tools to your PATH: `echo 'export PATH="/opt/homebrew/opt/libpq/bin:$PATH"' >> ~/.zshrc` (Apple Silicon; run `brew info libpq` for the path on Intel Macs)
