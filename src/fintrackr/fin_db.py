@@ -43,7 +43,7 @@ class FinDB(DBConn):
         return source_id_list[0]["id"]
 
     def get_categorization_scheme(self, scheme_name: str) -> int | None:
-        return self.execute_scalar("SELECT id FROM categorizations WHERE LOWER(scheme_name)=LOWER(%s);", (scheme_name,))
+        return self.execute_scalar("SELECT id FROM categorizations WHERE LOWER(categorization_name)=LOWER(%s);", (scheme_name,))
     
     def add_categorization_scheme(self, scheme_name: str) -> int:
         # Returns id after insertion.
@@ -223,9 +223,9 @@ class FinDB(DBConn):
 
         return self.execute_query_w_class(query=trans_query, return_class=Transaction, vals=(date_range[0],date_range[1],accnt_name))
     
-    def add_categories(self, categorization_scheme: str, label: str, frequency: str | None=None, other: str | None=None) -> None:
+    def add_category(self, categorization_scheme: str, label: str, frequency: str | None=None, other: str | None=None) -> int:
         """
-        Add categories like "groceries", "house upkeep" that can be associated with transactions in the db.
+        Add a category like "groceries" or "house upkeep" that can be associated with transactions in the db.
 
         Parameters
         ----------
@@ -233,17 +233,51 @@ class FinDB(DBConn):
             All categories are associated with a categorization_scheme; add_categories will error out if the scheme isn't in the db already.
             (It won't automatically add it.)
         frequency : str 
-            Must be one of: 'irregular', 'monthly', 'annual'; default 'irregular' if None is passed for frequency.
+            Must be one of: 'irregular', 'monthly', 'annual'; default ('irregular') will be used if None is passed for frequency.
         other : str 
             Any extra label to be associated with this category, like "discretionary" if you want to later group expenses
             by whether they're part of an essential vs discretionary spending category.
 
         Returns
         -------
-        None
+        int, id of the category
 
         """
-        pass
+        categorization_scheme_id= self.get_categorization_scheme(categorization_scheme)
+        if categorization_scheme_id is None:
+            raise psycopg.errors.NotNullViolation(f"Categorization scheme {categorization_scheme} does not exist; cannot add categories")
+
+        # TODO fix this return from postgres it's janky
+        recurrances_list = self.execute_query(query="SELECT enum_range(NULL::recurrance);")
+        recurrances_str = recurrances_list[0]["enum_range"][1:-1]
+        recurrances = recurrances_str.split(',')
+        if frequency is not None and frequency not in recurrances:
+            msg = f"{frequency} not an allowed value (accepted values are: {recurrances})"
+            self._logger.error(msg)
+            raise ValueError(msg)
+
+        # TODO is there a better way than all these if clauses
+        if frequency is None and other is None:
+            return self.execute_scalar(
+                        "INSERT INTO categories (label, categorization_id) VALUES (%s,%s) RETURNING id;",
+                        (label,categorization_scheme_id)
+                    )
+        elif frequency is None and other is not None:
+            return self.execute_scalar(
+                        "INSERT INTO categories (label, categorization_id, other) VALUES (%s,%s, %s) RETURNING id;",
+                        (label,categorization_scheme_id, other)
+                    )
+        elif frequency is not None and other is None:
+            return self.execute_scalar(
+                    "INSERT INTO categories (label, frequency, categorization_id) VALUES (%s,%s,%s) RETURNING id;",
+                    (label,frequency,categorization_scheme_id)
+                )
+        else:
+            return self.execute_scalar(
+                    "INSERT INTO categories (label, frequency, categorization_id, other) VALUES (%s,%s,%s,%s) RETURNING id;",
+                    (label,frequency,categorization_scheme_id,other)
+                )
+                
     
     def get_uncategorized(self, accnt_name: str) -> List[Transaction]:
         """

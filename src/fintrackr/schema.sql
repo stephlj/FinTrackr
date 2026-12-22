@@ -64,6 +64,9 @@ CREATE TABLE categories(
     other text /* optional additional super-category (e.g. "discretionary") */
 );
 
+/* category names (label) must be unique, ignoring case (no "Gas" and "gas") */
+CREATE UNIQUE INDEX categories_label_lower_key ON categories (LOWER(label));
+
 CREATE TABLE transactions_categories_xref(
     id SERIAL PRIMARY KEY,
     transaction_id integer NOT NULL REFERENCES transactions(id),

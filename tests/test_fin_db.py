@@ -227,8 +227,40 @@ class TestFinDB(unittest.TestCase):
                 date_range = ["9/9/1997", "1/1/1993"]
             )
     
+    def test_add_category(self):
+        # add_category is mostly just SQL, not much logic to test, but this test
+        # records expected behavior that other methods depend on, and checks the schema hasn't drifted
+        cat_scheme_name = "test_add_cat_scheme"
+        label = "rent"
+        frequency = "monthly"
+        other = "essential"
+
+        with self.assertRaises(psql_errors.NotNullViolation):
+            _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label=label, frequency=frequency, other=other)
+
+        _ = self.FinDB.add_categorization_scheme(cat_scheme_name)
+
+        # does-it-run test, with all parameters passed explicitly
+        _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label=label, frequency=frequency, other=other)
+
+        # Check case insensitivity of label uniqueness
+        with self.assertRaises(psql_errors.UniqueViolation):
+            _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label="Rent")
+
+        # Check we get the frequency default (frequency not passed)
+        cat_id = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label="food", other=other)
+        cat_recurr = self.FinDB.execute_scalar("SELECT frequency FROM categories WHERE id=%s;", (cat_id,))
+        self.assertEqual(cat_recurr,'irregular')
+
+        # Check other is optional:
+        _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label="gas", frequency='annual')
+
+        # Check both frequency and other are optional:
+        _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name,label="car maintenance")
+
+    
     def test_get_uncategorized(self):
-        # Get uncategorized is mostly just SQL, no logic to test, but this test
+        # get_uncategorized is mostly just SQL, no logic to test, but this test
         # records expected behavior that other methods depend on
 
         # Add some data (new data, to keep this test independent of the others)
