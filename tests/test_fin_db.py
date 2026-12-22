@@ -226,6 +226,7 @@ class TestFinDB(unittest.TestCase):
                 accnt_name = accnt_name,
                 date_range = ["9/9/1997", "1/1/1993"]
             )
+    
     def test_get_uncategorized(self):
         # Get uncategorized is mostly just SQL, no logic to test, but this test
         # records expected behavior that other methods depend on
