@@ -254,7 +254,7 @@ class TestFinDB(unittest.TestCase):
         # TODO add some descriptions with more funny characters to make sure they all come back as entered
         self.FinDB.execute_action(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-            (date(year=2021, month=4, day=1), Decimal('-250.00'), 'Safeway', metadatum_id))
+            (date(year=2021, month=4, day=1), Decimal('-250.00'), 'GroceriesRUs', metadatum_id))
         self.FinDB.execute_action(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
             (date(year=2021, month=4, day=1), Decimal('-55.00'), 'Shell', metadatum_id))
@@ -266,4 +266,27 @@ class TestFinDB(unittest.TestCase):
         self.assertEqual(len(uncat), 3)
         test_desc = [u.description for u in uncat if u.posted_date==date(2021, 4, 3)][0]
         self.assertEqual(test_desc, 'Plumbers R Us!', "get_uncategorized did not return correct description")
+
+        # Now categorize one of these transactions and make sure we don't return it again
+        trans_id = self.FinDB.execute_scalar(
+            "SELECT id FROM transactions WHERE description=%s;",
+            ('GroceriesRUs',)
+        )
+        cat_id = self.FinDB.execute_scalar(
+            "INSERT INTO categorizations (username, categorization_name) VALUES (%s,%s) RETURNING id;",
+            (self.params["user"], "test_get_uncat")
+        )
+        this_cat_id = self.FinDB.execute_scalar(
+            "INSERT INTO categories (label, categorization_id) VALUES (%s,%s) RETURNING id;",
+            ("groceries",cat_id)
+        )
+        _ = self.FinDB.execute_action(
+            "INSERT INTO transactions_categories_xref (transaction_id, category_id) VALUES (%s,%s);",
+            (trans_id, this_cat_id)
+        )
+        new_uncat = self.FinDB.get_uncategorized(accnt_name = accnt_name)
+        self.assertEqual(len(new_uncat), 2)
+        test_desc2 = [u.description for u in new_uncat if u.posted_date==date(2021, 4, 1)]
+        self.assertEqual(len(test_desc2), 1)
+        self.assertEqual(test_desc2[0], 'Shell', "get_uncategorized did not return correct description with some transactions categorized")
         
