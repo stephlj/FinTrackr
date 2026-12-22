@@ -42,7 +42,7 @@ class FinDB(DBConn):
         
         return source_id_list[0]["id"]
 
-    def get_categorization_scheme(self, scheme_name: str) -> int | None:
+    def get_categorization_id(self, scheme_name: str) -> int | None:
         return self.execute_scalar("SELECT id FROM categorizations WHERE LOWER(categorization_name)=LOWER(%s);", (scheme_name,))
     
     def add_categorization_scheme(self, scheme_name: str) -> int:
@@ -57,6 +57,17 @@ class FinDB(DBConn):
             self._logger.info(f"Added {scheme_name} as a categorization scheme for user {self.user}")
 
         return cat_id_list[0]["id"]
+    
+    def list_all_categories(self, categorization: str) -> List[str]:
+        # Returns a list of all categories that tranasactions can be assigned to, for a particular categorization scheme
+        cat_id = self.get_categorization_id(scheme_name=categorization)
+        cats_list = self.execute_query("SELECT label FROM categories WHERE categorization_id=%s;", cat_id)
+        # unpack the list of dicts into a list
+        return [n['label'] for n in cats_list]
+
+    def get_category_props(self, label: str) -> dict[str]:
+        # Returns a dict of (frequency; other [if not null]) for a category with name label
+        return self.execute_query("SELECT frequency, other FROM categories WHERE label=%s;", label)
     
     def add_balances_from_staging(self, accnt_name: str) -> int:
         # Insert balances that are in a staging table into the balances table of the db, under accnt_name.
@@ -243,7 +254,7 @@ class FinDB(DBConn):
         int, id of the category
 
         """
-        categorization_scheme_id= self.get_categorization_scheme(categorization_scheme)
+        categorization_scheme_id= self.get_categorization_id(categorization_scheme)
         if categorization_scheme_id is None:
             raise psycopg.errors.NotNullViolation(f"Categorization scheme {categorization_scheme} does not exist; cannot add categories")
 
@@ -279,9 +290,10 @@ class FinDB(DBConn):
                 )
                 
     
-    def get_uncategorized(self, accnt_name: str) -> List[Transaction]:
+    def get_uncategorized(self, accnt_name: str) -> List[dict]:
         """
-        Return a list of Transactions with no categorizations, for a particular account.
+        Return a list of transactions with no categorizations, for a particular account.
+        Note that we do NOT return Transactions data classes, because we want to keep the associated id.
         """
 
         source_id= self.get_data_source_id(accnt_name)
@@ -291,7 +303,7 @@ class FinDB(DBConn):
         col_names_str = ", ".join(f"t.{n}" for n in TRANS_COL_NAMES)
         
         query = f"""
-            SELECT {col_names_str}
+            SELECT t.id, {col_names_str}
             FROM transactions AS t
             JOIN data_load_metadata AS m ON m.id = t.metadatum_id
             JOIN data_sources AS s ON s.id = m.data_source_id
@@ -300,7 +312,7 @@ class FinDB(DBConn):
             AND x.id IS NULL;
         """
 
-        return self.execute_query_w_class(query=query, return_class=Transaction, vals=(accnt_name,))
+        return self.execute_query(query=query, vals=(accnt_name,))
     
     # def get_categorized(self, categorization_label: str) -> List[Categorized_Items]:
     #     """
@@ -309,7 +321,11 @@ class FinDB(DBConn):
     #     """
     #     pass
     
-    # def add_categories(self, accnt_name: str, trans_list: List[Categorized_Items])-> None:
-    #     pass
+    def categorize_transactions(self, accnt_name: str, categorized_trans: List[dict])-> None:
+        """
+        Given a list of dicts of {transaction_id, category_label}, associate each transacstion id with its category.
+        Categories must already exist in the db (transactions too, but it's assumed this is run after get_uncategorized).
+        """
+        pass
 
 

@@ -295,9 +295,9 @@ class TestFinDB(unittest.TestCase):
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
             (date(year=2021, month=4, day=3), Decimal('-1000.00'), 'Plumbers R Us!', metadatum_id))
 
-        uncat = self.FinDB.get_uncategorized(accnt_name = accnt_name)
-        self.assertEqual(len(uncat), 3)
-        test_desc = [u.description for u in uncat if u.posted_date==date(2021, 4, 3)][0]
+        uncat_dict_list = self.FinDB.get_uncategorized(accnt_name = accnt_name)
+        self.assertEqual(len(uncat_dict_list), 3)
+        test_desc = [u['description'] for u in uncat_dict_list if u['posted_date']==date(2021, 4, 3)][0]
         self.assertEqual(test_desc, 'Plumbers R Us!', "get_uncategorized did not return correct description")
 
         # Now categorize one of these transactions and make sure we don't return it again
@@ -314,9 +314,9 @@ class TestFinDB(unittest.TestCase):
             "INSERT INTO transactions_categories_xref (transaction_id, category_id) VALUES (%s,%s);",
             (trans_id, this_cat_id)
         )
-        new_uncat = self.FinDB.get_uncategorized(accnt_name = accnt_name)
-        self.assertEqual(len(new_uncat), 2)
-        test_desc2 = [u.description for u in new_uncat if u.posted_date==date(2021, 4, 1)]
+        new_uncat_dict_list = self.FinDB.get_uncategorized(accnt_name = accnt_name)
+        self.assertEqual(len(new_uncat_dict_list), 2)
+        test_desc2 = [u['description'] for u in new_uncat_dict_list if u['posted_date']==date(2021, 4, 1)]
         self.assertEqual(len(test_desc2), 1)
         self.assertEqual(test_desc2[0], 'Shell', "get_uncategorized did not return correct description with some transactions categorized")
         
