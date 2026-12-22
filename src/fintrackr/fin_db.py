@@ -36,7 +36,24 @@ class FinDB(DBConn):
     def add_data_source(self, source_name: str) -> int:
         # Returns id after insertion
         source_id_list = self.execute_query("INSERT INTO data_sources (account_name) VALUES (%s) RETURNING id;", (source_name,))
+
+        if len(source_id_list)>0:
+            self._logger.info(f"Added {source_name} as a data source (ie transaction or balance account) in the db")
+        
         return source_id_list[0]["id"]
+
+    def add_categorization_scheme(self, scheme_name: str) -> int:
+        # Returns id after insertion.
+        # Categorization scheme is associated in the db with the user executing the action
+        cat_id_list = self.execute_query(
+                    "INSERT INTO categorizations (username, categorization_name) VALUES (%s,%s) RETURNING id;",
+                    (self.user, scheme_name)
+                )
+
+        if len(cat_id_list)>0:
+            self._logger.info(f"Added {scheme_name} as a categorization scheme for user {self.user}")
+
+        return cat_id_list[0]["id"]
     
     def add_balances_from_staging(self, accnt_name: str) -> int:
         # Insert balances that are in a staging table into the balances table of the db, under accnt_name.
@@ -226,11 +243,14 @@ class FinDB(DBConn):
 
         return self.execute_query_w_class(query=query, return_class=Transaction, vals=(accnt_name,))
     
-    # def update_categorizations(self, ...):
+    # def get_categorized(self, categorization_label: str) -> List[Categorized_Items]:
     #     """
-    #     Given a csv of transactions and categorizations, update.
-    #     Should this add new transactions if they're not already in db? probably yes?
-    #     NOTE I'll have to change _import_file or make a new one to handle additional columns
+    #     Return a list of Categorized_Items for the categorization scheme with categorization_label.
+    #     Mainly to produce training data. TBD whether I want to train a model per account; right now this returns everything
     #     """
+    #     pass
+    
+    # def add_categories(self, accnt_name: str, trans_list: List[Categorized_Items])-> None:
+    #     pass
 
 

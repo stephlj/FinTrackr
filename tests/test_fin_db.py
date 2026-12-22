@@ -273,10 +273,7 @@ class TestFinDB(unittest.TestCase):
             "SELECT id FROM transactions WHERE description=%s;",
             ('GroceriesRUs',)
         )
-        cat_id = self.FinDB.execute_scalar(
-            "INSERT INTO categorizations (username, categorization_name) VALUES (%s,%s) RETURNING id;",
-            (self.params["user"], "test_get_uncat")
-        )
+        cat_id = self.FinDB.add_categorization_scheme("test_get_uncat")
         this_cat_id = self.FinDB.execute_scalar(
             "INSERT INTO categories (label, categorization_id) VALUES (%s,%s) RETURNING id;",
             ("groceries",cat_id)
