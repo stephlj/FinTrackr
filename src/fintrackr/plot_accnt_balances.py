@@ -7,7 +7,7 @@ Copyright (c) 2026 Stephanie Johnson
 import logging
 import yaml
 import sys
-import numpy as np
+import mplcursors
 import matplotlib.pyplot as plt
 
 from typing import List
@@ -96,7 +96,6 @@ def plot_balances(all_balances: List[Balance], calculated_balances: List[Transac
     """
     
     # Rearrange inputs into tuple of lists
-    # TODO hover over a point and see description
     calc_date, calc_amt, descriptions = zip(*calculated_balances)
     calculated = (list(calc_date), list(calc_amt))
 
@@ -106,12 +105,25 @@ def plot_balances(all_balances: List[Balance], calculated_balances: List[Transac
     else:
         inputted = []
 
-    plt.plot(calculated[0], calculated[1], ".b")
+    # Keep a handle to the plotted line
+    calc_line, = plt.plot(calculated[0], calculated[1], ".b")
     if len(inputted)>0:
         plt.plot(inputted[0], inputted[1], "or", markerfacecolor='none')
         plt.legend(["Balances calculated from transactions","Balances in db"])
     else:
         plt.legend(["Balances calculated from transactions"])
+
+    # hover=True shows the label on mouseover instead of on click.
+    # Passing calc_line means only the blue points respond, not the red db-balance circles.
+    cursor = mplcursors.cursor(calc_line, hover=True)
+    # this relies on the ".b" format, which draws markers with no connecting line. 
+    # Hover then snaps to actual points and sel.index is a whole number. 
+    # If I later add a line (e.g. ".-b"), hovering between points gives a fractional index, 
+    # and I'll need: descriptions[round(sel.index)]
+    # Show just description:
+    # cursor.connect("add", lambda sel: sel.annotation.set_text(descriptions[sel.index]))
+    # Show date and amount too:
+    cursor.connect("add", lambda sel: sel.annotation.set_text(f"{descriptions[sel.index]}\n{calc_date[sel.index]}: ${calc_amt[sel.index]}"))
 
     plt.xlabel("Date")
     plt.ylabel("Amount ($)")
