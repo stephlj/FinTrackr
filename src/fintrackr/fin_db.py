@@ -203,10 +203,28 @@ class FinDB(DBConn):
 
         return self.execute_query_w_class(query=trans_query, return_class=Transaction, vals=(date_range[0],date_range[1],accnt_name))
     
-    # def get_uncategorized(self):
-    #     """
-    #     Return a csv of all transactions with no categorizations. 
-    #     """
+    def get_uncategorized(self, accnt_name: str) -> List[Transaction]:
+        """
+        Return a list of Transactions with no categorizations, for a particular account.
+        """
+
+        source_id= self.get_data_source_id(accnt_name)
+        if source_id is None:
+            raise psycopg.errors.NotNullViolation(f"Account {accnt_name} does not exist; cannot return uncategorized transactions for that account")
+
+        col_names_str = ", ".join(f"t.{n}" for n in TRANS_COL_NAMES)
+        
+        query = f"""
+            SELECT {col_names_str}
+            FROM transactions AS t
+            JOIN data_load_metadata AS m ON m.id = t.metadatum_id
+            JOIN data_sources AS s ON s.id = m.data_source_id
+            LEFT JOIN transactions_categories_xref AS x ON x.transaction_id = t.id
+            WHERE s.account_name=%s
+            AND x.id IS NULL;
+        """
+
+        return self.execute_query_w_class(query=query, return_class=Transaction, vals=(accnt_name,))
     
     # def update_categorizations(self, ...):
     #     """

@@ -226,4 +226,44 @@ class TestFinDB(unittest.TestCase):
                 accnt_name = accnt_name,
                 date_range = ["9/9/1997", "1/1/1993"]
             )
+    def test_get_uncategorized(self):
+        # Get uncategorized is mostly just SQL, no logic to test, but this test
+        # records expected behavior that other methods depend on
+
+        # Add some data (new data, to keep this test independent of the others)
+        accnt_name = "test_get_uncat_accnt"
+
+        with self.assertRaises(psql_errors.NotNullViolation):
+            _ = self.FinDB.get_uncategorized(accnt_name=accnt_name)
+
+        # Now add the account
+        accnt_id = self.FinDB.add_data_source(source_name=accnt_name)
+
+        # Add some transactions
+        metadatum_id = self.FinDB.execute_scalar(
+            "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+            (
+                date(year=2026, month=12, day=1),
+                self.params["user"],
+                "transactions_file_cats.csv",
+                "zz7816bf7f01cfea414140de5dae2225b00361a396178a9cb410ff61f20015aa",
+                accnt_id
+                )
+        )
+
+        # TODO add some descriptions with more funny characters to make sure they all come back as entered
+        self.FinDB.execute_action(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+            (date(year=2021, month=4, day=1), Decimal('-250.00'), 'Safeway', metadatum_id))
+        self.FinDB.execute_action(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+            (date(year=2021, month=4, day=1), Decimal('-55.00'), 'Shell', metadatum_id))
+        self.FinDB.execute_action(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+            (date(year=2021, month=4, day=3), Decimal('-1000.00'), 'Plumbers R Us!', metadatum_id))
+
+        uncat = self.FinDB.get_uncategorized(accnt_name = accnt_name)
+        self.assertEqual(len(uncat), 3)
+        test_desc = [u.description for u in uncat if u.posted_date==date(2021, 4, 3)][0]
+        self.assertEqual(test_desc, 'Plumbers R Us!', "get_uncategorized did not return correct description")
         

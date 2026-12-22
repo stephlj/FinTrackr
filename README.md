@@ -209,8 +209,8 @@ Tests use `unittest` and are run with `pytest`. (For quick debugging: Add `-s` o
 To regenerate the schema diagram, run `SQL_to_EDL.py` (as a script) or `convert_to_EDL` from `SQL_to_EDL.py` in DBCommons. A file `schema_EDL.txt` will appear in `src/fintrackr`.
 
 ## TODO 
+- switch to dbcommons version of config_params_for_tests (generalize, pass "fin" prefix or something)
 - Log a warning if an uploaded transaction file has no overlap with transactions already in db?
-- Upgrade to pytest 9 to support subtest
 - Possibly need to change permissions so that two users can see the same accounts/tables
 - In tests: Use Decimal literals rather than string conversion of floats (may not be cross-platform stable)
 - Automatically infer transactions to ignore (e.g. credit card payments from checking account, if have both lists of transactions and can compare)?
