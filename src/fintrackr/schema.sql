@@ -49,8 +49,12 @@ CREATE TABLE transactions(
 CREATE TABLE categorizations(
     id SERIAL PRIMARY KEY,
     username text NOT NULL,
-    categorization_name text /* if a user wants more than one categorization scheme */ 
+    categorization_name text, /* if a user wants more than one categorization scheme */
+    UNIQUE (username, categorization_name) /* but user must have a unique name per scheme */
 );
+
+/* categorization names must be unique ignoring case */
+CREATE UNIQUE INDEX username_categorization_name_lower_key ON categorizations (username, LOWER(categorization_name));
 
 CREATE TABLE categories(
     id SERIAL PRIMARY KEY,

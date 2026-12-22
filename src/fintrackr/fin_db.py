@@ -42,6 +42,9 @@ class FinDB(DBConn):
         
         return source_id_list[0]["id"]
 
+    def get_categorization_scheme(self, scheme_name: str) -> int | None:
+        return self.execute_scalar("SELECT id FROM categorizations WHERE LOWER(scheme_name)=LOWER(%s);", (scheme_name,))
+    
     def add_categorization_scheme(self, scheme_name: str) -> int:
         # Returns id after insertion.
         # Categorization scheme is associated in the db with the user executing the action
@@ -219,6 +222,28 @@ class FinDB(DBConn):
         """
 
         return self.execute_query_w_class(query=trans_query, return_class=Transaction, vals=(date_range[0],date_range[1],accnt_name))
+    
+    def add_categories(self, categorization_scheme: str, label: str, frequency: str | None=None, other: str | None=None) -> None:
+        """
+        Add categories like "groceries", "house upkeep" that can be associated with transactions in the db.
+
+        Parameters
+        ----------
+        categorization_scheme :  str
+            All categories are associated with a categorization_scheme; add_categories will error out if the scheme isn't in the db already.
+            (It won't automatically add it.)
+        frequency : str 
+            Must be one of: 'irregular', 'monthly', 'annual'; default 'irregular' if None is passed for frequency.
+        other : str 
+            Any extra label to be associated with this category, like "discretionary" if you want to later group expenses
+            by whether they're part of an essential vs discretionary spending category.
+
+        Returns
+        -------
+        None
+
+        """
+        pass
     
     def get_uncategorized(self, accnt_name: str) -> List[Transaction]:
         """
