@@ -63,13 +63,13 @@ class FinDB(DBConn):
     def list_all_categories(self, categorization: str) -> List[str]:
         # Returns a list of all categories that tranasactions can be assigned to, for a particular categorization scheme
         cat_id = self.get_categorization_id(scheme_name=categorization)
-        cats_list = self.execute_query("SELECT label FROM categories WHERE categorization_id=%s;", cat_id)
+        cats_list = self.execute_query("SELECT label FROM categories WHERE categorization_id=%s;", (cat_id,))
         # unpack the list of dicts into a list
         return [n['label'] for n in cats_list]
 
     def get_category_props(self, label: str) -> dict[str]:
         # Returns a dict of (frequency; other [if not null]) for a category with name label
-        return self.execute_query("SELECT frequency, other FROM categories WHERE label=%s;", label)
+        return self.execute_query("SELECT frequency, other FROM categories WHERE label=%s;", (label,))
     
     def add_balances_from_staging(self, accnt_name: str) -> int:
         # Insert balances that are in a staging table into the balances table of the db, under accnt_name.
@@ -323,25 +323,30 @@ class FinDB(DBConn):
     #     """
     #     pass
     
-    def categorize_transactions(self, categorized_trans: dict)-> int:
+    def categorize_transactions(self, categorized_trans: dict, categorization: str)-> int:
         """
         Given a dict of {transaction_id: category_label}, associate each transacstion id with its category.
         Categories must already exist in the db (transactions too, but it's assumed this is run after get_uncategorized).
 
+        Note that the categorization that these catagory labels go with must also be passed - 
+        we can't infer that from the labels alone.
+
         Returns the number of rows added to the transactions_categories_xref table.
         """
 
-        # TODO right now this will replace existing categories, do I want that?
+        cat_scheme_id = self.get_categorization_id(scheme_name=categorization)
+
         q = """
             INSERT INTO transactions_categories_xref (transaction_id, category_id)
             SELECT v.trans_id, c.id 
             FROM UNNEST(%s::int[], %s::text[]) AS v(trans_id, label)
             JOIN categories AS c ON LOWER(c.label) = LOWER(v.label)
+                WHERE c.categorization_id = %s
             RETURNING id;
             """
 
         # keys() and values() of the same dict always come back in matching order
-        rows_added_ids = self.execute_query(q, (list(categorized_trans.keys()), list(categorized_trans.values())))
+        rows_added_ids = self.execute_query(q, (list(categorized_trans.keys()), list(categorized_trans.values()), cat_scheme_id))
 
         return len(rows_added_ids)
 

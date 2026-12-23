@@ -357,7 +357,7 @@ class TestFinDB(unittest.TestCase):
                              trans_ids[2]: 'transportation',
                              trans_ids[3]: 'eating out'}
 
-        rows_added = self.FinDB.categorize_transactions(categorized_trans=categorized_trans)
+        rows_added = self.FinDB.categorize_transactions(categorized_trans=categorized_trans, categorization=categorization_scheme)
         self.assertEqual(rows_added,4)
         check_cat_query = """
                 SELECT label FROM categories AS c 
@@ -370,10 +370,17 @@ class TestFinDB(unittest.TestCase):
         check_label = self.FinDB.execute_query(check_cat_query, (trans_ids[2],))
         self.assertEqual(check_label[0]['label'],'transportation')
 
+        # We can't add the same rows to the xref table again
+        with self.assertRaises(psql_errors.UniqueViolation):
+            _ = self.FinDB.categorize_transactions(categorized_trans=categorized_trans, categorization=categorization_scheme)
+
+        # TODO test that we have no uncategorized now
+
         # If a category label isn't found, the row is skipped
         trans_ids.append(self.FinDB.execute_scalar(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
             (date(year=2020, month=9, day=1), Decimal('-330.89'), 'Vons', metadatum_id)))
         bad_categorization = {trans_ids[-1]: 'not a label'}
-        self.assertEqual(self.FinDB.categorize_transactions(categorized_trans=bad_categorization),0)
-        
+        self.assertEqual(self.FinDB.categorize_transactions(categorized_trans=bad_categorization, categorization=categorization_scheme),0)
+
+        # We can add categories under a different categorization

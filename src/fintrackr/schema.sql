@@ -65,10 +65,11 @@ CREATE TABLE categories(
 );
 
 /* category names (label) must be unique, ignoring case (no "Gas" and "gas"), per categorization scheme */
-CREATE UNIQUE INDEX categories_label_lower_key ON categories (LOWER(label));
+CREATE UNIQUE INDEX categories_label_lower_key ON categories (categorization_id,LOWER(label));
 
 CREATE TABLE transactions_categories_xref(
     id SERIAL PRIMARY KEY,
     transaction_id integer NOT NULL REFERENCES transactions(id),
-    category_id integer NOT NULL REFERENCES categories(id)
+    category_id integer NOT NULL REFERENCES categories(id),
+    UNIQUE (transaction_id, category_id) /* each transaction can have one category, per categorization scheme */
 );
