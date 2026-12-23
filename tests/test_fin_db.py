@@ -356,7 +356,7 @@ class TestFinDB(unittest.TestCase):
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
             (date(year=2020, month=9, day=1), Decimal('-231.89'), 'McDonalds', metadatum_id)))
         categorization_scheme = "test_cat_trans"
-        self.FinDB.add_categorization_scheme(scheme_name="test_cat_trans")
+        self.FinDB.add_categorization_scheme(scheme_name=categorization_scheme)
         self.FinDB.add_category(categorization_scheme=categorization_scheme, label='house')
         self.FinDB.add_category(categorization_scheme=categorization_scheme, label='transportation')
         self.FinDB.add_category(categorization_scheme=categorization_scheme, label='eating out')
@@ -382,8 +382,6 @@ class TestFinDB(unittest.TestCase):
         with self.assertRaises(psql_errors.UniqueViolation):
             _ = self.FinDB.categorize_transactions(categorized_trans=categorized_trans, categorization=categorization_scheme)
 
-        # TODO test that we have no uncategorized now
-
         # If a category label isn't found, the row is skipped
         trans_ids.append(self.FinDB.execute_scalar(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
@@ -392,3 +390,11 @@ class TestFinDB(unittest.TestCase):
         self.assertEqual(self.FinDB.categorize_transactions(categorized_trans=bad_categorization, categorization=categorization_scheme),0)
 
         # We can add categories under a different categorization
+        categorization_scheme_new = "test_cat_trans_new"
+        self.FinDB.add_categorization_scheme(scheme_name=categorization_scheme_new)
+        self.FinDB.add_category(categorization_scheme=categorization_scheme_new, label='house')
+        self.FinDB.add_category(categorization_scheme=categorization_scheme_new, label='transportation')
+        self.FinDB.add_category(categorization_scheme=categorization_scheme_new, label='eating out')
+        
+        rows_added = self.FinDB.categorize_transactions(categorized_trans=categorized_trans, categorization=categorization_scheme_new)
+        self.assertEqual(rows_added,4)
