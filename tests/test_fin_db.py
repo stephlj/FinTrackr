@@ -226,4 +226,175 @@ class TestFinDB(unittest.TestCase):
                 accnt_name = accnt_name,
                 date_range = ["9/9/1997", "1/1/1993"]
             )
+    
+    def test_add_category(self):
+        # add_category is mostly just SQL, not much logic to test, but this test
+        # records expected behavior that other methods depend on, and checks the schema hasn't drifted
+        cat_scheme_name = "test_add_cat_scheme"
+        label = "rent"
+        frequency = "monthly"
+        other = "essential"
+
+        with self.assertRaises(psql_errors.NotNullViolation):
+            _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label=label, frequency=frequency, other=other)
+
+        _ = self.FinDB.add_categorization_scheme(cat_scheme_name)
+
+        # does-it-run test, with all parameters passed explicitly
+        _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label=label, frequency=frequency, other=other)
+
+        # Check case insensitivity of label uniqueness
+        with self.assertRaises(psql_errors.UniqueViolation):
+            _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label="Rent")
+
+        # Check we get the frequency default (frequency not passed)
+        cat_id = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label="food", other=other)
+        cat_recurr = self.FinDB.execute_scalar("SELECT frequency FROM categories WHERE id=%s;", (cat_id,))
+        self.assertEqual(cat_recurr,'irregular')
+
+        # Check other is optional:
+        _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label="gas", frequency='annual')
+
+        # Check both frequency and other are optional:
+        _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name,label="car maintenance")
+
+    
+    def test_get_uncategorized(self):
+        # get_uncategorized is mostly just SQL, no logic to test, but this test
+        # records expected behavior that other methods depend on
+
+        # Add some data (new data, to keep this test independent of the others)
+        accnt_name = "test_get_uncat_accnt"
+        cat_scheme_name = "test_get_uncat"
+        cat_id = self.FinDB.add_categorization_scheme(cat_scheme_name)
+
+        with self.assertRaises(psql_errors.NotNullViolation):
+            _ = self.FinDB.get_uncategorized(accnt_name=accnt_name, categorization=cat_scheme_name)
+
+        # Now add the account
+        accnt_id = self.FinDB.add_data_source(source_name=accnt_name)
+
+        # Add some transactions
+        metadatum_id = self.FinDB.execute_scalar(
+            "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+            (
+                date(year=2026, month=12, day=1),
+                self.params["user"],
+                "transactions_file_cats.csv",
+                "zz7816bf7f01cfea414140de5dae2225b00361a396178a9cb410ff61f20015aa",
+                accnt_id
+                )
+        )
+
+        # TODO add some descriptions with more funny characters to make sure they all come back as entered
+        self.FinDB.execute_action(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+            (date(year=2021, month=4, day=1), Decimal('-250.00'), 'GroceriesRUs', metadatum_id))
+        self.FinDB.execute_action(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+            (date(year=2021, month=4, day=1), Decimal('-55.00'), 'Shell', metadatum_id))
+        self.FinDB.execute_action(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+            (date(year=2021, month=4, day=3), Decimal('-1000.00'), 'Plumbers R Us!', metadatum_id))
+
+        uncat_dict_list = self.FinDB.get_uncategorized(accnt_name = accnt_name, categorization=cat_scheme_name)
+        self.assertEqual(len(uncat_dict_list), 3)
+        test_desc = [u['description'] for u in uncat_dict_list if u['posted_date']==date(2021, 4, 3)][0]
+        self.assertEqual(test_desc, 'Plumbers R Us!', "get_uncategorized did not return correct description")
+
+        # Now categorize one of these transactions and make sure we don't return it again
+        trans_id = self.FinDB.execute_scalar(
+            "SELECT id FROM transactions WHERE description=%s;",
+            ('GroceriesRUs',)
+        )
+        this_cat_id = self.FinDB.execute_scalar(
+            "INSERT INTO categories (label, categorization_id) VALUES (%s,%s) RETURNING id;",
+            ("groceries",cat_id)
+        )
+        _ = self.FinDB.execute_action(
+            "INSERT INTO transactions_categories_xref (transaction_id, category_id) VALUES (%s,%s);",
+            (trans_id, this_cat_id)
+        )
+        new_uncat_dict_list = self.FinDB.get_uncategorized(accnt_name = accnt_name, categorization=cat_scheme_name)
+        self.assertEqual(len(new_uncat_dict_list), 2)
+        test_desc2 = [u['description'] for u in new_uncat_dict_list if u['posted_date']==date(2021, 4, 1)]
+        self.assertEqual(len(test_desc2), 1)
+        self.assertEqual(test_desc2[0], 'Shell', "get_uncategorized did not return correct description with some transactions categorized")
+
+        # Check specificity to this categorization scheme
+        new_cat_scheme_name = "test_get_uncat_2"
+        cat_id = self.FinDB.add_categorization_scheme(new_cat_scheme_name)
+        new_uncat_dict_list = self.FinDB.get_uncategorized(accnt_name = accnt_name, categorization=new_cat_scheme_name)
+        self.assertEqual(len(new_uncat_dict_list), 3)
+                
+
+    def test_categorize_transactions(self):
+        # This test must stand alone - so some necessary setup:
+        accnt_name = "test_cat_trans"
+        accnt_id = self.FinDB.add_data_source(source_name=accnt_name)
+        metadatum_id = self.FinDB.execute_scalar(
+            "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+            (
+                date(year=2026, month=12, day=2),
+                self.params["user"],
+                "transactions_file_load_cats.csv",
+                "zz7817bf7f01cfea414140de5dae2225b00361a396178a9cb410ff61f20015aa",
+                accnt_id
+                )
+        )
+        trans_ids = []
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=8, day=1), Decimal('-2500.20'), 'Rent', metadatum_id)))
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=9, day=1), Decimal('-2.02'), 'bus 86', metadatum_id)))
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=9, day=1), Decimal('-2.02'), 'bus 86', metadatum_id)))
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=9, day=1), Decimal('-231.89'), 'McDonalds', metadatum_id)))
+        categorization_scheme = "test_cat_trans"
+        self.FinDB.add_categorization_scheme(scheme_name=categorization_scheme)
+        self.FinDB.add_category(categorization_scheme=categorization_scheme, label='house')
+        self.FinDB.add_category(categorization_scheme=categorization_scheme, label='transportation')
+        self.FinDB.add_category(categorization_scheme=categorization_scheme, label='eating out')
+        categorized_trans = {trans_ids[0]: 'house', 
+                             trans_ids[1]: 'transportation', 
+                             trans_ids[2]: 'transportation',
+                             trans_ids[3]: 'eating out'}
+
+        rows_added = self.FinDB.categorize_transactions(categorized_trans=categorized_trans, categorization=categorization_scheme)
+        self.assertEqual(rows_added,4)
+        check_cat_query = """
+                SELECT label FROM categories AS c 
+                JOIN transactions_categories_xref AS x
+                    ON x.category_id = c.id
+                JOIN transactions AS t
+                    ON t.id = x.transaction_id
+                WHERE t.id=%s;
+            """
+        check_label = self.FinDB.execute_query(check_cat_query, (trans_ids[2],))
+        self.assertEqual(check_label[0]['label'],'transportation')
+
+        # We can't add the same rows to the xref table again
+        with self.assertRaises(psql_errors.UniqueViolation):
+            _ = self.FinDB.categorize_transactions(categorized_trans=categorized_trans, categorization=categorization_scheme)
+
+        # If a category label isn't found, the row is skipped
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=9, day=1), Decimal('-330.89'), 'Vons', metadatum_id)))
+        bad_categorization = {trans_ids[-1]: 'not a label'}
+        self.assertEqual(self.FinDB.categorize_transactions(categorized_trans=bad_categorization, categorization=categorization_scheme),0)
+
+        # We can add categories under a different categorization
+        categorization_scheme_new = "test_cat_trans_new"
+        self.FinDB.add_categorization_scheme(scheme_name=categorization_scheme_new)
+        self.FinDB.add_category(categorization_scheme=categorization_scheme_new, label='house')
+        self.FinDB.add_category(categorization_scheme=categorization_scheme_new, label='transportation')
+        self.FinDB.add_category(categorization_scheme=categorization_scheme_new, label='eating out')
         
+        rows_added = self.FinDB.categorize_transactions(categorized_trans=categorized_trans, categorization=categorization_scheme_new)
+        self.assertEqual(rows_added,4)

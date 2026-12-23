@@ -8,9 +8,11 @@ Copyright (c) 2025, 2026 Stephanie Johnson
 
 import psycopg
 import logging
-from typing import List
 
+from psycopg import sql
+from typing import List
 from datetime import date
+
 from dbcommons.db_conn import DBConn
 
 from fintrackr.fin_dataclasses import Transaction, Balance, BAL_COL_NAMES, TRANS_COL_NAMES
@@ -36,7 +38,38 @@ class FinDB(DBConn):
     def add_data_source(self, source_name: str) -> int:
         # Returns id after insertion
         source_id_list = self.execute_query("INSERT INTO data_sources (account_name) VALUES (%s) RETURNING id;", (source_name,))
+
+        if len(source_id_list)>0:
+            self._logger.info(f"Added {source_name} as a data source (ie transaction or balance account) in the db")
+        
         return source_id_list[0]["id"]
+
+    def get_categorization_id(self, scheme_name: str) -> int | None:
+        return self.execute_scalar("SELECT id FROM categorizations WHERE LOWER(categorization_name)=LOWER(%s);", (scheme_name,))
+    
+    def add_categorization_scheme(self, scheme_name: str) -> int:
+        # Returns id after insertion.
+        # Categorization scheme is associated in the db with the user executing the action
+        cat_id_list = self.execute_query(
+                    "INSERT INTO categorizations (username, categorization_name) VALUES (%s,%s) RETURNING id;",
+                    (self.user, scheme_name)
+                )
+
+        if len(cat_id_list)>0:
+            self._logger.info(f"Added {scheme_name} as a categorization scheme for user {self.user}")
+
+        return cat_id_list[0]["id"]
+    
+    def list_all_categories(self, categorization: str) -> List[str]:
+        # Returns a list of all categories that tranasactions can be assigned to, for a particular categorization scheme
+        cat_id = self.get_categorization_id(scheme_name=categorization)
+        cats_list = self.execute_query("SELECT label FROM categories WHERE categorization_id=%s;", (cat_id,))
+        # unpack the list of dicts into a list
+        return [n['label'] for n in cats_list]
+
+    def get_category_props(self, label: str) -> dict[str]:
+        # Returns a dict of (frequency; other [if not null]) for a category with name label
+        return self.execute_query("SELECT frequency, other FROM categories WHERE label=%s;", (label,))
     
     def add_balances_from_staging(self, accnt_name: str) -> int:
         # Insert balances that are in a staging table into the balances table of the db, under accnt_name.
@@ -203,16 +236,127 @@ class FinDB(DBConn):
 
         return self.execute_query_w_class(query=trans_query, return_class=Transaction, vals=(date_range[0],date_range[1],accnt_name))
     
-    # def get_uncategorized(self):
-    #     """
-    #     Return a csv of all transactions with no categorizations. 
-    #     """
+    def add_category(self, categorization_scheme: str, label: str, frequency: str | None=None, other: str | None=None) -> int:
+        """
+        Add a category like "groceries" or "house upkeep" that can be associated with transactions in the db.
+
+        Parameters
+        ----------
+        categorization_scheme :  str
+            All categories are associated with a categorization_scheme; add_categories will error out if the scheme isn't in the db already.
+            (It won't automatically add it.)
+        frequency : str 
+            Must be one of: 'irregular', 'monthly', 'annual'; default ('irregular') will be used if None is passed for frequency.
+        other : str 
+            Any extra label to be associated with this category, like "discretionary" if you want to later group expenses
+            by whether they're part of an essential vs discretionary spending category.
+
+        Returns
+        -------
+        int, id of the category
+
+        """
+        categorization_scheme_id= self.get_categorization_id(categorization_scheme)
+        if categorization_scheme_id is None:
+            raise psycopg.errors.NotNullViolation(f"Categorization scheme {categorization_scheme} does not exist; cannot add categories")
+
+        # TODO fix this return from postgres it's janky
+        recurrances_list = self.execute_query(query="SELECT enum_range(NULL::recurrance);")
+        recurrances_str = recurrances_list[0]["enum_range"][1:-1]
+        recurrances = recurrances_str.split(',')
+        if frequency is not None and frequency not in recurrances:
+            msg = f"{frequency} not an allowed value (accepted values are: {recurrances})"
+            self._logger.error(msg)
+            raise ValueError(msg)
+
+        # TODO is there a better way than all these if clauses
+        if frequency is None and other is None:
+            return self.execute_scalar(
+                        "INSERT INTO categories (label, categorization_id) VALUES (%s,%s) RETURNING id;",
+                        (label,categorization_scheme_id)
+                    )
+        elif frequency is None and other is not None:
+            return self.execute_scalar(
+                        "INSERT INTO categories (label, categorization_id, other) VALUES (%s,%s, %s) RETURNING id;",
+                        (label,categorization_scheme_id, other)
+                    )
+        elif frequency is not None and other is None:
+            return self.execute_scalar(
+                    "INSERT INTO categories (label, frequency, categorization_id) VALUES (%s,%s,%s) RETURNING id;",
+                    (label,frequency,categorization_scheme_id)
+                )
+        else:
+            return self.execute_scalar(
+                    "INSERT INTO categories (label, frequency, categorization_id, other) VALUES (%s,%s,%s,%s) RETURNING id;",
+                    (label,frequency,categorization_scheme_id,other)
+                )
+                
     
-    # def update_categorizations(self, ...):
+    def get_uncategorized(self, accnt_name: str, categorization: str) -> List[dict]:
+        """
+        Return a list of transactions with no categories under the scheme named `categorization`, for a particular account.
+        Note that we do NOT return Transactions data classes, because we want to keep the associated id from the db.
+        """
+
+        source_id= self.get_data_source_id(accnt_name)
+        if source_id is None:
+            raise psycopg.errors.NotNullViolation(f"Account {accnt_name} does not exist; cannot return uncategorized transactions for that account")
+
+        cat_id= self.get_categorization_id(categorization)
+        if cat_id is None:
+            raise psycopg.errors.NotNullViolation(f"Categorization named {categorization} does not exist; cannot return uncategorized transactions for that scheme")
+        
+        col_names_str = ", ".join(f"t.{n}" for n in TRANS_COL_NAMES)
+        
+        query = f"""
+                WITH xc AS (
+                    SELECT x.id, x.transaction_id FROM transactions_categories_xref AS x
+                    JOIN categories AS c ON c.id = x.category_id
+                    WHERE c.categorization_id=%s
+                )
+                SELECT t.id, {col_names_str}
+                FROM transactions AS t
+                JOIN data_load_metadata AS m ON m.id = t.metadatum_id
+                JOIN data_sources AS s ON s.id = m.data_source_id
+                LEFT JOIN xc ON xc.transaction_id = t.id
+                WHERE s.account_name=%s
+                AND xc.id IS NULL;
+            """
+
+        return self.execute_query(query=query, vals=(cat_id,accnt_name))
+    
+    # def get_categorized(self, categorization: str) -> dict[List[Transaction]]:
     #     """
-    #     Given a csv of transactions and categorizations, update.
-    #     Should this add new transactions if they're not already in db? probably yes?
-    #     NOTE I'll have to change _import_file or make a new one to handle additional columns
+    #     Return a dict of {category_label: List[Transactions] with that label} for the categorization scheme with name categorization.
+    #     Mainly to produce training data. TBD whether I want to train a model per account; right now this returns everything
     #     """
+    #     pass
+    
+    def categorize_transactions(self, categorized_trans: dict, categorization: str)-> int:
+        """
+        Given a dict of {transaction_id: category_label}, associate each transacstion id with its category.
+        Categories must already exist in the db (transactions too, but it's assumed this is run after get_uncategorized).
+
+        Note that the categorization that these catagory labels go with must also be passed - 
+        we can't infer that from the labels alone.
+
+        Returns the number of rows added to the transactions_categories_xref table.
+        """
+
+        cat_scheme_id = self.get_categorization_id(scheme_name=categorization)
+
+        q = """
+            INSERT INTO transactions_categories_xref (transaction_id, category_id)
+            SELECT v.trans_id, c.id 
+            FROM UNNEST(%s::int[], %s::text[]) AS v(trans_id, label)
+            JOIN categories AS c ON LOWER(c.label) = LOWER(v.label)
+                WHERE c.categorization_id = %s
+            RETURNING id;
+            """
+
+        # keys() and values() of the same dict always come back in matching order
+        rows_added_ids = self.execute_query(q, (list(categorized_trans.keys()), list(categorized_trans.values()), cat_scheme_id))
+
+        return len(rows_added_ids)
 
 

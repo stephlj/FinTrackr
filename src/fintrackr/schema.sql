@@ -49,8 +49,12 @@ CREATE TABLE transactions(
 CREATE TABLE categorizations(
     id SERIAL PRIMARY KEY,
     username text NOT NULL,
-    categorization_name text /* if a user wants more than one categorization scheme */ 
+    categorization_name text NOT NULL, /* if a user wants more than one categorization scheme */
+    UNIQUE (username, categorization_name) /* but user must have a unique name per scheme */
 );
+
+/* categorization names must be unique ignoring case */
+CREATE UNIQUE INDEX username_categorization_name_lower_key ON categorizations (username, LOWER(categorization_name));
 
 CREATE TABLE categories(
     id SERIAL PRIMARY KEY,
@@ -60,8 +64,12 @@ CREATE TABLE categories(
     other text /* optional additional super-category (e.g. "discretionary") */
 );
 
+/* category names (label) must be unique, ignoring case (no "Gas" and "gas"), per categorization scheme */
+CREATE UNIQUE INDEX categories_label_lower_key ON categories (categorization_id,LOWER(label));
+
 CREATE TABLE transactions_categories_xref(
     id SERIAL PRIMARY KEY,
     transaction_id integer NOT NULL REFERENCES transactions(id),
-    category_id integer NOT NULL REFERENCES categories(id)
+    category_id integer NOT NULL REFERENCES categories(id),
+    UNIQUE (transaction_id, category_id) /* each transaction can have one category, per categorization scheme */
 );
