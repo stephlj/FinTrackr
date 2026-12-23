@@ -1,5 +1,5 @@
 """
-Opens a connetion to the db and loads balances or transactions from csvs.
+Opens a connection to the db and loads balances or transactions from csvs.
 
 Copyright (c) 2026 Stephanie Johnson
 """

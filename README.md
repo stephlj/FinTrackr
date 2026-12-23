@@ -138,6 +138,29 @@ as well as balances calculated as a result of all logged transactions on that ac
 
 You'll be prompted for the password associated with `<username>`.
 
+### Categorize transactions
+
+Transactions can be associated with a category (e.g., `groceries`, `house upkeep`). Categories are associated with a particular categorization scheme, which is associated with the user who creates it. Each transaction can be assigned to only one category per categorization scheme; but can be assigned to two categories from different schemes. (So two users can have different categories for the same set of transactions, or the same user can have two categorization schemes.) Categories are cross-account (transactions from multiple accounts can have the same category.)
+
+Add a new categorization scheme:
+```
+python ./src/fintrackr/add_categorization.py <categorization_name> <username> [<server IP>]
+```
+where:
+- `<categorization_name>` is the name of the categorization scheme to add. If it already exists, the script will abort without adding anything.
+
+- `<username>` to connect to the db
+
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
+
+You'll be prompted for the password associated with `<username>`.
+
+Add categories to an existing scheme:
+```
+```
+
+Categorize transactions: (manual vs ML)
+
 
 ## Getting started
 
