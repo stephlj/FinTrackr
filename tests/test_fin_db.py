@@ -344,12 +344,36 @@ class TestFinDB(unittest.TestCase):
         trans_ids.append(self.FinDB.execute_scalar(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
             (date(year=2020, month=9, day=1), Decimal('-2.02'), 'bus 86', metadatum_id)))
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=9, day=1), Decimal('-231.89'), 'McDonalds', metadatum_id)))
         categorization_scheme = "test_cat_trans"
         self.FinDB.add_categorization_scheme(scheme_name="test_cat_trans")
-        self.FinDB.add_category(categorization_scheme=categorization_scheme, label='rent')
+        self.FinDB.add_category(categorization_scheme=categorization_scheme, label='house')
         self.FinDB.add_category(categorization_scheme=categorization_scheme, label='transportation')
-        categorized_trans = {trans_ids[0]: 'rent', trans_ids[1]: 'transportation', trans_ids[2]: 'transportation'}
+        self.FinDB.add_category(categorization_scheme=categorization_scheme, label='eating out')
+        categorized_trans = {trans_ids[0]: 'house', 
+                             trans_ids[1]: 'transportation', 
+                             trans_ids[2]: 'transportation',
+                             trans_ids[3]: 'eating out'}
 
-        self.FinDB.categorize_transactions(categorized_trans=categorized_trans)
-        self.assertEqual(...)
+        rows_added = self.FinDB.categorize_transactions(categorized_trans=categorized_trans)
+        self.assertEqual(rows_added,4)
+        check_cat_query = """
+                SELECT label FROM categories AS c 
+                JOIN transactions_categories_xref AS x
+                    ON x.category_id = c.id
+                JOIN transactions AS t
+                    ON t.id = x.transaction_id
+                WHERE t.id=%s;
+            """
+        check_label = self.FinDB.execute_query(check_cat_query, (trans_ids[2],))
+        self.assertEqual(check_label[0]['label'],'transportation')
+
+        # If a category label isn't found, the row is skipped
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=9, day=1), Decimal('-330.89'), 'Vons', metadatum_id)))
+        bad_categorization = {trans_ids[-1]: 'not a label'}
+        self.assertEqual(self.FinDB.categorize_transactions(categorized_trans=bad_categorization),0)
         

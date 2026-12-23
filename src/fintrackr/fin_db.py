@@ -331,6 +331,7 @@ class FinDB(DBConn):
         Returns the number of rows added to the transactions_categories_xref table.
         """
 
+        # TODO right now this will replace existing categories, do I want that?
         q = """
             INSERT INTO transactions_categories_xref (transaction_id, category_id)
             SELECT v.trans_id, c.id 
