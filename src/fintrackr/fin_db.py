@@ -292,33 +292,42 @@ class FinDB(DBConn):
                 )
                 
     
-    def get_uncategorized(self, accnt_name: str) -> List[dict]:
+    def get_uncategorized(self, accnt_name: str, categorization: str) -> List[dict]:
         """
-        Return a list of transactions with no categorizations, for a particular account.
-        Note that we do NOT return Transactions data classes, because we want to keep the associated id.
+        Return a list of transactions with no categories under the scheme named `categorization`, for a particular account.
+        Note that we do NOT return Transactions data classes, because we want to keep the associated id from the db.
         """
 
         source_id= self.get_data_source_id(accnt_name)
         if source_id is None:
             raise psycopg.errors.NotNullViolation(f"Account {accnt_name} does not exist; cannot return uncategorized transactions for that account")
 
+        cat_id= self.get_categorization_id(categorization)
+        if cat_id is None:
+            raise psycopg.errors.NotNullViolation(f"Categorization named {categorization} does not exist; cannot return uncategorized transactions for that scheme")
+        
         col_names_str = ", ".join(f"t.{n}" for n in TRANS_COL_NAMES)
         
         query = f"""
-            SELECT t.id, {col_names_str}
-            FROM transactions AS t
-            JOIN data_load_metadata AS m ON m.id = t.metadatum_id
-            JOIN data_sources AS s ON s.id = m.data_source_id
-            LEFT JOIN transactions_categories_xref AS x ON x.transaction_id = t.id
-            WHERE s.account_name=%s
-            AND x.id IS NULL;
-        """
+                WITH xc AS (
+                    SELECT x.id, x.transaction_id FROM transactions_categories_xref AS x
+                    JOIN categories AS c ON c.id = x.category_id
+                    WHERE c.categorization_id=%s
+                )
+                SELECT t.id, {col_names_str}
+                FROM transactions AS t
+                JOIN data_load_metadata AS m ON m.id = t.metadatum_id
+                JOIN data_sources AS s ON s.id = m.data_source_id
+                LEFT JOIN xc ON xc.transaction_id = t.id
+                WHERE s.account_name=%s
+                AND xc.id IS NULL;
+            """
 
-        return self.execute_query(query=query, vals=(accnt_name,))
+        return self.execute_query(query=query, vals=(cat_id,accnt_name))
     
-    # def get_categorized(self, categorization_label: str) -> List[Categorized_Items]:
+    # def get_categorized(self, categorization: str) -> dict[List[Transaction]]:
     #     """
-    #     Return a list of Categorized_Items for the categorization scheme with categorization_label.
+    #     Return a dict of {category_label: List[Transactions] with that label} for the categorization scheme with name categorization.
     #     Mainly to produce training data. TBD whether I want to train a model per account; right now this returns everything
     #     """
     #     pass

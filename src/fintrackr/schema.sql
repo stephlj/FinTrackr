@@ -49,7 +49,7 @@ CREATE TABLE transactions(
 CREATE TABLE categorizations(
     id SERIAL PRIMARY KEY,
     username text NOT NULL,
-    categorization_name text, /* if a user wants more than one categorization scheme */
+    categorization_name text NOT NULL, /* if a user wants more than one categorization scheme */
     UNIQUE (username, categorization_name) /* but user must have a unique name per scheme */
 );
 
