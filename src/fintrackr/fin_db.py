@@ -8,9 +8,11 @@ Copyright (c) 2025, 2026 Stephanie Johnson
 
 import psycopg
 import logging
-from typing import List
 
+from psycopg import sql
+from typing import List
 from datetime import date
+
 from dbcommons.db_conn import DBConn
 
 from fintrackr.fin_dataclasses import Transaction, Balance, BAL_COL_NAMES, TRANS_COL_NAMES
@@ -321,11 +323,25 @@ class FinDB(DBConn):
     #     """
     #     pass
     
-    def categorize_transactions(self, accnt_name: str, categorized_trans: List[dict])-> None:
+    def categorize_transactions(self, categorized_trans: dict)-> int:
         """
-        Given a list of dicts of {transaction_id, category_label}, associate each transacstion id with its category.
+        Given a dict of {transaction_id: category_label}, associate each transacstion id with its category.
         Categories must already exist in the db (transactions too, but it's assumed this is run after get_uncategorized).
+
+        Returns the number of rows added to the transactions_categories_xref table.
         """
-        pass
+
+        q = """
+            INSERT INTO transactions_categories_xref (transaction_id, category_id)
+            SELECT v.trans_id, c.id 
+            FROM UNNEST(%s::int[], %s::text[]) AS v(trans_id, label)
+            JOIN categories AS c ON LOWER(c.label) = LOWER(v.label)
+            RETURNING id;
+            """
+
+        # keys() and values() of the same dict always come back in matching order
+        rows_added_ids = self.execute_query(q, (list(categorized_trans.keys()), list(categorized_trans.values())))
+
+        return len(rows_added_ids)
 
 

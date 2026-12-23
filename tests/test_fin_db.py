@@ -319,4 +319,37 @@ class TestFinDB(unittest.TestCase):
         test_desc2 = [u['description'] for u in new_uncat_dict_list if u['posted_date']==date(2021, 4, 1)]
         self.assertEqual(len(test_desc2), 1)
         self.assertEqual(test_desc2[0], 'Shell', "get_uncategorized did not return correct description with some transactions categorized")
+
+    def test_categorize_transactions(self):
+        # This test must stand alone - so some necessary setup:
+        accnt_name = "test_cat_trans"
+        accnt_id = self.FinDB.add_data_source(source_name=accnt_name)
+        metadatum_id = self.FinDB.execute_scalar(
+            "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+            (
+                date(year=2026, month=12, day=2),
+                self.params["user"],
+                "transactions_file_load_cats.csv",
+                "zz7817bf7f01cfea414140de5dae2225b00361a396178a9cb410ff61f20015aa",
+                accnt_id
+                )
+        )
+        trans_ids = []
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=8, day=1), Decimal('-2500.20'), 'Rent', metadatum_id)))
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=9, day=1), Decimal('-2.02'), 'bus 86', metadatum_id)))
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=9, day=1), Decimal('-2.02'), 'bus 86', metadatum_id)))
+        categorization_scheme = "test_cat_trans"
+        self.FinDB.add_categorization_scheme(scheme_name="test_cat_trans")
+        self.FinDB.add_category(categorization_scheme=categorization_scheme, label='rent')
+        self.FinDB.add_category(categorization_scheme=categorization_scheme, label='transportation')
+        categorized_trans = {trans_ids[0]: 'rent', trans_ids[1]: 'transportation', trans_ids[2]: 'transportation'}
+
+        self.FinDB.categorize_transactions(categorized_trans=categorized_trans)
+        self.assertEqual(...)
         
