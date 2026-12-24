@@ -234,7 +234,7 @@ To regenerate the schema diagram, run `SQL_to_EDL.py` (as a script) or `convert_
 ## TODO 
 - switch to dbcommons version of config_params_for_tests (generalize, pass "fin" prefix or something)
 - Log a warning if an uploaded transaction file has no overlap with transactions already in db?
-- Possibly need to change permissions so that two users can see the same accounts/tables
+- Add multiple user tests to see who can see, who can edit what
 - In tests: Use Decimal literals rather than string conversion of floats (may not be cross-platform stable)
 - Automatically infer transactions to ignore (e.g. credit card payments from checking account, if have both lists of transactions and can compare)?
 - Infer, or at least check, recurring charges and their frequencies

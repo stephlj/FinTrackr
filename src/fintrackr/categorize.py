@@ -21,7 +21,9 @@ class Categorizer:
             config = yaml.safe_load(config_file)
             self.db_name = config["db"]["db_name"]
 
-        self.conn = FinDB(user=user, pw=pw, db_name=self.db_name, host=host)
+        self.user=user
+
+        self.conn = FinDB(user=self.user, pw=pw, db_name=self.db_name, host=host)
 
         self._logger = logging.getLogger(__name__)
 
@@ -47,6 +49,15 @@ class Categorizer:
         self.close()
 
     def add_categorization(self, categorization_name: str)->None:
-        # Check if already exists
-        # log success
-        pass
+        # Check if this scheme already exists
+        cat_id= self.conn.get_categorization_id(categorization_name)
+        if cat_id is not None:
+            msg = f"Categorization named {categorization_name} already exists; adding nothing to the db"
+            self._logger.warning(msg)
+ 
+        else:
+            cat_id_list = self.conn.add_categorization_scheme(scheme_name=categorization_name)
+            if len(cat_id_list)>0:
+                self._logger.info(f"Added {categorization_name} as a categorization scheme for user {self.user}")
+            
+                    
