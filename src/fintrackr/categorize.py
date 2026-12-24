@@ -59,5 +59,15 @@ class Categorizer:
             cat_id_list = self.conn.add_categorization_scheme(scheme_name=categorization_name)
             if len(cat_id_list)>0:
                 self._logger.info(f"Added {categorization_name} as a categorization scheme for user {self.user}")
+
+    def add_category(self, categorization_name: str, label: str, frequency: str | None=None, other: str | None=None) -> None:
+        # TODO should I move the input handling out of fin_db.add_category here?
+        success = self.conn.add_category(categorization_scheme=categorization_name,label=label,frequency=frequency,other=other)
+        if success is not None:
+            self._logger.info(f"Added category {label} to categorization scheme {categorization_name}")
+        else:
+            # Warn, since I'm not sure what case this would occur under that doesn't raise an error in add_category
+            self._logger.warning(f"Unsuccessful in adding category {label} to categorization scheme {categorization_name}")
+
             
                     

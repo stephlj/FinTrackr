@@ -2,7 +2,7 @@
 #
 # Copyright (c) 2026 Stephanie Johnson
 
-import os, sys
+import sys
 import logging
 
 from fintrackr.utils import DEFAULT_LOGGING_FORMAT

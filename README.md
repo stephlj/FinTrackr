@@ -140,7 +140,7 @@ You'll be prompted for the password associated with `<username>`.
 
 ### Categorize transactions
 
-Transactions can be associated with a category (e.g., `groceries`, `house upkeep`). Categories are associated with a particular categorization scheme, which is associated with the user who creates it. Each transaction can be assigned to only one category per categorization scheme; but can be assigned to two categories from different schemes. (So two users can have different categories for the same set of transactions, or the same user can have two categorization schemes.) Categories are cross-account (transactions from multiple accounts can have the same category.)
+Transactions can be associated with a category (e.g., `groceries`, `house upkeep`). Categories are associated with a particular categorization scheme, which is associated with the user who creates it. Each transaction can be assigned to only one category per categorization scheme; but can be assigned to two categories from different schemes. (So two users can have different categories for the same transaction, or the same user can have two categorization schemes.) Categories are cross-account (transactions from multiple accounts can have the same category.)
 
 Add a new categorization scheme:
 ```
@@ -155,11 +155,28 @@ where:
 
 You'll be prompted for the password associated with `<username>`.
 
-Add categories to an existing scheme:
+Add a category to an existing scheme:
 ```
+python ./src/fintrackr/add_category.py --cat_scheme_name=<categorization_name> --category_name=<category_name> --user=<username> --freq=[<frequency>] --ohter=[<other>] host=[<server IP>]
 ```
 
-Categorize transactions: (manual vs ML)
+where:
+
+- `<cat_scheme_name>` is the name of the categorization scheme that this category belongs to. The categorization must already exist in the db.
+
+- `<category_name>`: name for this category (e.g. "food")
+
+- `<username>` to connect to the db
+
+- optional: `<frequency>`: frequency of transactions in this category. Must be of type `recurrance` defined at the top of the schema file (`{monthly, annual, irregular}`. A default value of `irregular` will be assigned if no value is passed.)
+
+- optional: `<other>`: any other label you want to assign to this category, so categories can be grouped for downstream analysis. E.g., "discretionary" (vs essential) expenses.
+
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
+
+You'll be prompted for the password associated with `<username>`.
+
+Categorize transactions: (manual vs ML):
 
 
 ## Getting started

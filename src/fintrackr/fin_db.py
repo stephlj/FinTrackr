@@ -57,6 +57,12 @@ class FinDB(DBConn):
 
         return cat_id_list[0]["id"]
     
+    def list_recurrances(self)->List[str]:
+        # TODO fix this return from postgres it's janky
+        recurrances_list = self.execute_query(query="SELECT enum_range(NULL::recurrance);")
+        recurrances_str = recurrances_list[0]["enum_range"][1:-1]
+        return recurrances_str.split(',')
+    
     def list_all_categories(self, categorization: str) -> List[str]:
         # Returns a list of all categories that tranasactions can be assigned to, for a particular categorization scheme
         cat_id = self.get_categorization_id(scheme_name=categorization)
@@ -257,10 +263,7 @@ class FinDB(DBConn):
         if categorization_scheme_id is None:
             raise psycopg.errors.NotNullViolation(f"Categorization scheme {categorization_scheme} does not exist; cannot add categories")
 
-        # TODO fix this return from postgres it's janky
-        recurrances_list = self.execute_query(query="SELECT enum_range(NULL::recurrance);")
-        recurrances_str = recurrances_list[0]["enum_range"][1:-1]
-        recurrances = recurrances_str.split(',')
+        recurrances = self.list_recurrances()
         if frequency is not None and frequency not in recurrances:
             msg = f"{frequency} not an allowed value (accepted values are: {recurrances})"
             self._logger.error(msg)
