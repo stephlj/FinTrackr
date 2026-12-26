@@ -6,9 +6,11 @@ Copyright (c) 2026 Stephanie Johnson
 
 import yaml
 import logging
+import os
 
+from dbcommons.utils import check_csv_path
 from fintrackr.fin_db import FinDB
-from fintrackr.utils import CONFIG_PATH
+from fintrackr.utils import CONFIG_PATH, read_rows, write_header_csv
 
 class Categorizer:
     def __init__(self, user: str, pw: str | None=None, db_config: str="", host: str="localhost"):
@@ -69,7 +71,7 @@ class Categorizer:
             # Warn, since I'm not sure what case this would occur under that doesn't raise an error in add_category
             self._logger.warning(f"Unsuccessful in adding category {label} to categorization scheme {categorization_name}")
 
-    def categorize(self, categorization_scheme: str, model: str, manual_results: str | None=None) -> str | None:
+    def categorize(self, categorization_scheme: str, model: str, out_path: str | None=None, manual_results: str | None=None) -> str | None:
         """
         Categorize transactions with no assigned categories in categorization_scheme.
 
@@ -83,6 +85,8 @@ class Categorizer:
             is saved. It should be re-uploaded under manual_results after manual categorization.
             ML or LLM: classical ML or LLM inference will be used for categorization.
             If manual_results is also passed, it is ignored.
+        out_path : str
+            If model = manual: where to save a csv of uncategorized transactions, for user to categorize.
         manual_results : str
             Path to a csv containing at least columns 'id' and 'category', where
             'id' is the id of the transaction row in the db, and 'category' is the name
@@ -95,7 +99,53 @@ class Categorizer:
         str | None:
             If model='manual', returns the path to a csv of uncategorized transactions; else None
         """
-        pass
+
+        if manual_results is not None:
+            # Basic input checking
+            check_csv_path(path_to_file=manual_results)
+
+            rows = read_rows(path=manual_results)
+            if len(rows)==0:
+                msg = f"No rows read from {manual_results}"
+                self._logger.error(msg)
+                raise ValueError(msg)
+
+            # Rows is a List[List[str]]. We need a dict of {id:category_label}. We assume
+            # the csv has the expected header which contains both id and category_label.
+            # TODO some error handling here. Also there has got to be a better way!
+            id_idx = [h for h in range(0,len(rows[0])) if rows[0][h]=='id'][0]
+            cat_idx = [h for h in range(0,len(rows[0])) if rows[0][h]=='category_label'][0]
+            labels_dict = {}
+            for r in rows[1:]:
+                # skip rows that user didn't categorize (ie category_label is empty str)
+                if len(r[cat_idx]) > 0:
+                    # TODO some testing around this cast to int
+                    labels_dict[int(r[id_idx])] = r[cat_idx]
+            num_categorized = self.conn.categorize_transactions(categorized_trans=labels_dict, categorization=categorization_scheme)
+            self._logger.info(f"Added categories for {num_categorized} transactions in the db, out of {len(rows)} passed in file {manual_results}")
+            
+        else:
+            # First get any uncategorized transactions
+            uncategorized = self.conn.get_uncategorized(categorization=categorization_scheme)
+
+            if model=='manual':
+                if os.path.isfile(out_path):
+                    msg = f"{out_path} already exists! Aborting"
+                    self._logger.error(msg)
+                    raise ValueError(msg)
+                if not os.path.splitext(out_path)[1] == ".csv":
+                    out_path = os.path.splitext(out_path)[0] + ".csv"
+                    self._logger.warning(f"Saving to {out_path}, with csv extension, rather than provided extension of {os.path.splitext(out_path)[1]}")
+                # Create a list of dicts to write: Add column category_label for user to fill
+                for r in uncategorized:
+                    r['category_label']=''
+                write_header_csv(path=out_path, header=uncategorized.keys(), rows=uncategorized)
+                self._logger.info(f"Saved uncategorized transactions to {out_path}; awaiting user's manual edits and re-upload")
+            
+            elif model=='ML':
+                self._logger.warning('ML model categorization not implemented yet')
+            elif model=='LLM':
+                self._logger.warning('LLM categorization not implemented yet')
 
             
                     

@@ -185,6 +185,7 @@ where:
 - `cat_scheme_name` is name of the categorization scheme to add categories under
 - `user` to connect to the db
 - `model`: optional, how to categorize (manual, ML, LLM). Ignored if `results` is also passed
+- `save_path`: optional, path to save a csv for manual categorization. Will not overwrite if file exists already. Only used if `model` is 'manual' and `results_path` is not passed.
 - `results_path`: optional, path to a csv of manual categorizations
 - optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
 
