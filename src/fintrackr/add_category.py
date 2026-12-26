@@ -7,8 +7,7 @@ import logging
 import argparse
 
 from fintrackr.utils import DEFAULT_LOGGING_FORMAT
-from fintrackr.fin_db import FinDB
-from fintrackr.categorize import Categorizer
+from fintrackr.categorize_data import Categorizer
 
 if __name__ == "__main__":
     logger = logging.getLogger(__name__)

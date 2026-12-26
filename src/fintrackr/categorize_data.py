@@ -1,0 +1,101 @@
+"""
+Opens a connection to the db and adds categories for transactions.
+
+Copyright (c) 2026 Stephanie Johnson
+"""
+
+import yaml
+import logging
+
+from fintrackr.fin_db import FinDB
+from fintrackr.utils import CONFIG_PATH
+
+class Categorizer:
+    def __init__(self, user: str, pw: str | None=None, db_config: str="", host: str="localhost"):
+        if db_config=='':
+            self.db_config = CONFIG_PATH
+        else:
+            self.db_config=db_config
+
+        with open(self.db_config, "r") as config_file:
+            config = yaml.safe_load(config_file)
+            self.db_name = config["db"]["db_name"]
+
+        self.user=user
+
+        self.conn = FinDB(user=self.user, pw=pw, db_name=self.db_name, host=host)
+
+        self._logger = logging.getLogger(__name__)
+
+    def close(self):
+        if getattr(self, "conn", None) is None:
+            return
+        try:
+            self.conn.close()
+        except Exception:
+            self._logger.exception("Categorizer failed to close db connection cleanly")
+        finally:
+            self.conn = None
+
+    def __del__(self):
+        # Fall back safety net to make sure connection is closed when garbage collected
+        self.close()
+
+    def __enter__(self):
+        # Use Categorizer within a "with" clause
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+
+    def add_categorization(self, categorization_name: str)->None:
+        # Check if this scheme already exists
+        cat_id= self.conn.get_categorization_id(categorization_name)
+        if cat_id is not None:
+            msg = f"Categorization named {categorization_name} already exists; adding nothing to the db"
+            self._logger.warning(msg)
+ 
+        else:
+            cat_id_list = self.conn.add_categorization_scheme(scheme_name=categorization_name)
+            if len(cat_id_list)>0:
+                self._logger.info(f"Added {categorization_name} as a categorization scheme for user {self.user}")
+
+    def add_category(self, categorization_name: str, label: str, frequency: str | None=None, other: str | None=None) -> None:
+        # TODO should I move the input handling out of fin_db.add_category here?
+        success = self.conn.add_category(categorization_scheme=categorization_name,label=label,frequency=frequency,other=other)
+        if success is not None:
+            self._logger.info(f"Added category {label} to categorization scheme {categorization_name}")
+        else:
+            # Warn, since I'm not sure what case this would occur under that doesn't raise an error in add_category
+            self._logger.warning(f"Unsuccessful in adding category {label} to categorization scheme {categorization_name}")
+
+    def categorize(self, categorization_scheme: str, model: str, manual_results: str | None=None) -> str | None:
+        """
+        Categorize transactions with no assigned categories in categorization_scheme.
+
+        Parameters
+        ----------
+        categorization_scheme : str
+            Name of categorization to categorize transactions under
+        model : str
+            'manual', 'ML', 'LLM'
+            How to categorize: if 'manual', a csv with uncategorized transactions under categorization_scheme
+            is saved. It should be re-uploaded under manual_results after manual categorization.
+            ML or LLM: classical ML or LLM inference will be used for categorization.
+            If manual_results is also passed, it is ignored.
+        manual_results : str
+            Path to a csv containing at least columns 'id' and 'category', where
+            'id' is the id of the transaction row in the db, and 'category' is the name
+            of the category (label).
+            If passed, the model parameter is ignored and the categories in this csv
+            are logged in the db.
+
+        Return
+        ------
+        str | None:
+            If model='manual', returns the path to a csv of uncategorized transactions; else None
+        """
+        pass
+
+            
+                    

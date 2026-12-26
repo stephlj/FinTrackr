@@ -157,7 +157,7 @@ You'll be prompted for the password associated with `<username>`.
 
 Add a category to an existing scheme:
 ```
-python ./src/fintrackr/add_category.py --cat_scheme_name=<categorization_name> --category_name=<category_name> --user=<username> --freq=[<frequency>] --ohter=[<other>] host=[<server IP>]
+python ./src/fintrackr/add_category.py --cat_scheme_name=<categorization_name> --category_name=<category_name> --user=<username> --freq=[<frequency>] --other=[<other>] host=[<server IP>]
 ```
 
 where:
@@ -176,7 +176,19 @@ where:
 
 You'll be prompted for the password associated with `<username>`.
 
-Categorize transactions: (manual vs ML):
+Categorize transactions: Can be done manually, via classical ML model or via small local LLM.
+```
+python ./src/fintrackr/categorize.py --cat_scheme_name=<categorization_name> --user=<username> --model=[<model>] --results_path=[<path to csv>] host=[<server IP>]
+```
+
+where:
+- `cat_scheme_name` is name of the categorization scheme to add categories under
+- `user` to connect to the db
+- `model`: optional, how to categorize (manual, ML, LLM). Ignored if `results` is also passed
+- `results_path`: optional, path to a csv of manual categorizations
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
+
+You'll be prompted for the password associated with `<username>`.
 
 
 ## Getting started
@@ -251,7 +263,8 @@ To regenerate the schema diagram, run `SQL_to_EDL.py` (as a script) or `convert_
 ## TODO 
 - switch to dbcommons version of config_params_for_tests (generalize, pass "fin" prefix or something)
 - Log a warning if an uploaded transaction file has no overlap with transactions already in db?
-- Add multiple user tests to see who can see, who can edit what
+- Add multiple user tests to see who can see, who can edit what. One user shouldn't be able to add categories under someone else's scheme, but should be able to view and categorize transactions uploaded by a different user.
+- Clean up class setup in DataLoader, Categorizer - should they both be subclassed from a generalized class? 
 - In tests: Use Decimal literals rather than string conversion of floats (may not be cross-platform stable)
 - Automatically infer transactions to ignore (e.g. credit card payments from checking account, if have both lists of transactions and can compare)?
 - Infer, or at least check, recurring charges and their frequencies

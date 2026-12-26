@@ -336,5 +336,8 @@ class TestDBIntegrations(unittest.TestCase):
             pw = self.params["user_pw"],
             db_config = TEST_CONFIG_PATH,
             block_bool=False)
-    
+
+    def test_categorize(self):
+        # Implicit tests of categorize.add_categorization, categorize.add_category
+        pass
     
