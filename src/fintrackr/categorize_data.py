@@ -59,7 +59,7 @@ class Categorizer:
  
         else:
             cat_id_list = self.conn.add_categorization_scheme(scheme_name=categorization_name)
-            if len(cat_id_list)>0:
+            if cat_id_list is not None:
                 self._logger.info(f"Added {categorization_name} as a categorization scheme for user {self.user}")
 
     def add_category(self, categorization_name: str, label: str, frequency: str | None=None, other: str | None=None) -> None:
@@ -71,7 +71,7 @@ class Categorizer:
             # Warn, since I'm not sure what case this would occur under that doesn't raise an error in add_category
             self._logger.warning(f"Unsuccessful in adding category {label} to categorization scheme {categorization_name}")
 
-    def categorize(self, categorization_scheme: str, model: str, out_path: str | None=None, manual_results: str | None=None) -> str | None:
+    def categorize(self, categorization_scheme: str, model: str | None=None, out_path: str | None=None, manual_results: str | None=None) -> None:
         """
         Categorize transactions with no assigned categories in categorization_scheme.
 
@@ -96,8 +96,7 @@ class Categorizer:
 
         Return
         ------
-        str | None:
-            If model='manual', returns the path to a csv of uncategorized transactions; else None
+        None
         """
 
         if manual_results is not None:
@@ -119,7 +118,7 @@ class Categorizer:
             for r in rows[1:]:
                 # skip rows that user didn't categorize (ie category_label is empty str)
                 if len(r[cat_idx]) > 0:
-                    # TODO some testing around this cast to int
+                    # TODO some testing/handling around this cast to int
                     labels_dict[int(r[id_idx])] = r[cat_idx]
             num_categorized = self.conn.categorize_transactions(categorized_trans=labels_dict, categorization=categorization_scheme)
             self._logger.info(f"Added categories for {num_categorized} transactions in the db, out of {len(rows)} passed in file {manual_results}")
@@ -139,7 +138,7 @@ class Categorizer:
                 # Create a list of dicts to write: Add column category_label for user to fill
                 for r in uncategorized:
                     r['category_label']=''
-                write_header_csv(path=out_path, header=uncategorized.keys(), rows=uncategorized)
+                write_header_csv(path=out_path, header=uncategorized[0].keys(), rows=uncategorized)
                 self._logger.info(f"Saved uncategorized transactions to {out_path}; awaiting user's manual edits and re-upload")
             
             elif model=='ML':

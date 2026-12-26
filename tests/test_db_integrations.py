@@ -8,6 +8,7 @@
 import unittest
 import os
 import psycopg
+import csv
 
 import dbcommons.testing_utils as utils
 
@@ -21,8 +22,13 @@ from fintrackr.fin_dataclasses import Balance, Transaction
 from fintrackr.fin_db import FinDB
 from fintrackr.load_data import DataLoader
 from fintrackr.plot_accnt_balances import plot_accnt_balances
+from fintrackr.categorize_data import Categorizer
 
 from utils_for_tests import TEST_CONFIG_PATH, TEST_DATA_PATH, config_params_for_tests
+
+def read_csv_rows(path: str)->list[list[str]]:
+    with open(path, newline='') as f:
+        return list(csv.reader(f))
 
 class TestDBIntegrations(unittest.TestCase):
     @classmethod
@@ -33,6 +39,7 @@ class TestDBIntegrations(unittest.TestCase):
         fin_init(admin_pw=cls.params["owner_pw"], path_to_config=cls.params["config_path"])
         add_fin_user(name=cls.params["user"], pw=cls.params["user_pw"], admin_pw=cls.params["owner_pw"], path_to_config=cls.params["config_path"])
 
+        # Set this here since multiple tests use it
         cls.dl = DataLoader(user=cls.params["user"], pw=cls.params["user_pw"], db_config=TEST_CONFIG_PATH)
 
     @classmethod
@@ -47,6 +54,8 @@ class TestDBIntegrations(unittest.TestCase):
 
     def test_no_pw_raises(self):
         # No pw passed and no terminal to prompt in: should fail, not hang waiting for input
+        # TODO when pytest is run in verbose mode, it asks in the terminal for a password and pauses
+        # execution till something is entered (anything entered continues execution). Not ideal.
         with self.assertRaises(psycopg.OperationalError):
             FinDB(user=self.params["user"], db_name=self.params["test_db_name"])
     
@@ -338,6 +347,80 @@ class TestDBIntegrations(unittest.TestCase):
             block_bool=False)
 
     def test_categorize(self):
-        # Implicit tests of categorize.add_categorization, categorize.add_category
-        pass
+        # Implicit tests of categorize.add_categorization, categorize.add_category for setup
+        # Add independent testing data to the db:
+
+        # Test we get a saved csv for manual categorization
+        # This is the only test that uses Categorizer so we open a new connection each time
+        # (unlike DataLoader)
+        accnt1 = 'test_cat_accnt1'
+        accnt2 = 'test_cat_accnt2'
+        cat_scheme_name = "categorize_me"
+        with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
+            Cat.add_categorization(categorization_name=cat_scheme_name)
+
+        with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
+            accnt_id1 = db_conn.add_data_source(source_name=accnt1)
+            accnt_id2 = db_conn.add_data_source(source_name=accnt2)
+
+            metadatum_id1 = db_conn.execute_scalar(
+                "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+                (
+                    date(year=2020, month=1, day=1),
+                    self.params["user"],
+                    "trans_file1.csv",
+                    "zf7816bf8f01cfea414140de5dae2224b00361a396179a9cb410ff61f20015fz",
+                    accnt_id1
+                )
+            )
+            db_conn.execute_action(
+                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+                (date(year=2019, month=12, day=8), Decimal('-74.20'), 'Albertsons', metadatum_id1))
+            db_conn.execute_action(
+                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+                (date(year=2019, month=12, day=20), Decimal('-400.00'), 'GardenCenter', metadatum_id1))
+
+            metadatum_id2 = db_conn.execute_scalar(
+                "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+                (
+                    date(year=2020, month=1, day=1),
+                    self.params["user"],
+                    "trans_file2.csv",
+                    "zf7816bf8f01cfae414140de5dae2224b00361a396179a9cb410ff61f20015fz",
+                    accnt_id2
+                )
+            )
+            db_conn.execute_action(
+                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+                (date(year=2019, month=12, day=4), Decimal('-24.20'), 'YourLocalShell', metadatum_id2))
+            db_conn.execute_action(
+                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+                (date(year=2019, month=12, day=19), Decimal('-150.00'), 'WheelWorks', metadatum_id2))
+        
+        csv_out = os.path.join(TEST_DATA_PATH, 'test_manual_categorization.csv')
+        self.addCleanup(os.remove, csv_out)
+
+        with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
+            Cat.categorize(categorization_scheme=cat_scheme_name, model='manual', out_path=csv_out)
+        self.assertTrue(os.path.isfile(csv_out))
+        rows = read_csv_rows(path=csv_out)
+        # This may include any additional rows from other tests, so just check the ones we entered in this test
+        self.assertTrue(len(rows[0])==6, "Categorizer did not save a csv with the correct number of rows")
+        self.assertEqual(rows[0][-1],'category_label', "Categorizer should have added a column for user to add category")
+        self.assertEqual(rows[1][-1],'', "Categorizer should have added a blank column at the end of every row")
+        for r in rows:
+            if r[4]=='YourLocalShell':
+                self.assertEqual(r[3],'-24.20')
+                self.assertEqual(r[1],'test_cat_accnt2')
+
+
+        # Test we can upload manually categorized transactions
+        # First add categories:
+        with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
+            Cat.add_category(categorization_name=cat_scheme_name, label='food')
+            Cat.add_category(categorization_name=cat_scheme_name, label='house upkeep')
+            Cat.add_category(categorization_name=cat_scheme_name, label='gas')
+            Cat.add_category(categorization_name=cat_scheme_name, label='car upkeep')
+
+        # Note that we have to create this file each time, because it depends on the transaction id we obtain from the db
     
