@@ -398,7 +398,7 @@ class TestDBIntegrations(unittest.TestCase):
                 (date(year=2019, month=12, day=19), Decimal('-150.00'), 'WheelWorks', metadatum_id2))
         
         csv_out = os.path.join(TEST_DATA_PATH, 'test_manual_categorization.csv')
-        self.addCleanup(os.remove, csv_out)
+        # self.addCleanup(os.remove, csv_out)
 
         with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
             Cat.categorize(categorization_scheme=cat_scheme_name, model='manual', out_path=csv_out)
