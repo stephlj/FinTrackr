@@ -432,6 +432,7 @@ class TestDBIntegrations(unittest.TestCase):
             rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('YourLocalShell',)))
             rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('WheelWorks',)))
         cols.append('category_label')
+        cat_labels[3]='' # Make it so user didn't label one transaction
         write_rows = []
         for r in range(0,len(rows_out)):
             new_row = rows_out[r][0]
@@ -454,8 +455,8 @@ class TestDBIntegrations(unittest.TestCase):
                     ON c.id = xr.category_id
                 WHERE t.description=%s;
                 """
-            new_category = db_conn.execute_scalar(q, ('WheelWorks',))
-        self.assertEqual(new_category, 'car upkeep')
+            new_category = db_conn.execute_scalar(q, ('YourLocalShell',))
+        self.assertEqual(new_category, 'gas')
 
         # TODO add testing coverage for malformed input file
     
