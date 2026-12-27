@@ -397,8 +397,8 @@ class TestDBIntegrations(unittest.TestCase):
                 "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
                 (date(year=2019, month=12, day=19), Decimal('-150.00'), 'WheelWorks', metadatum_id2))
         
-        csv_out = os.path.join(TEST_DATA_PATH, 'test_manual_categorization.csv')
-        # self.addCleanup(os.remove, csv_out)
+        csv_out = os.path.join(TEST_DATA_PATH, 'test_manual_categorization_out.csv')
+        self.addCleanup(os.remove, csv_out)
 
         with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
             Cat.categorize(categorization_scheme=cat_scheme_name, model='manual', out_path=csv_out)
@@ -413,14 +413,49 @@ class TestDBIntegrations(unittest.TestCase):
                 self.assertEqual(r[3],'-24.20')
                 self.assertEqual(r[1],'test_cat_accnt2')
 
-
         # Test we can upload manually categorized transactions
         # First add categories:
+        cat_labels = ['food','house upkeep','gas','car upkeep']
         with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
-            Cat.add_category(categorization_name=cat_scheme_name, label='food')
-            Cat.add_category(categorization_name=cat_scheme_name, label='house upkeep')
-            Cat.add_category(categorization_name=cat_scheme_name, label='gas')
-            Cat.add_category(categorization_name=cat_scheme_name, label='car upkeep')
+            for c in cat_labels:
+                Cat.add_category(categorization_name=cat_scheme_name, label=c)
 
         # Note that we have to create this file each time, because it depends on the transaction id we obtain from the db
+        out_path2 = os.path.join(TEST_DATA_PATH, 'test_manual_categorization_in.csv')
+        self.addCleanup(os.remove, out_path2)
+        rows_out = []
+        cols = ['id','posted_date','amount','description']
+        col_str = ", ".join(cols)
+        with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
+            rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('Albertsons',)))
+            rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('GardenCenter',)))
+            rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('YourLocalShell',)))
+            rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('WheelWorks',)))
+        cols.append('category_label')
+        write_rows = []
+        for r in range(0,len(rows_out)):
+            new_row = rows_out[r][0]
+            new_row[cols[-1]]=cat_labels[r]
+            write_rows.append(new_row)
+        with open(out_path2, 'w', newline='') as newf:
+            writer=csv.DictWriter(newf, fieldnames=cols)
+            writer.writeheader()
+            for r in write_rows:
+                writer.writerow(r)
+        
+        with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
+            Cat.categorize(categorization_scheme=cat_scheme_name, manual_results=out_path2)
+        with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
+            q = """
+                SELECT c.label FROM transactions AS t 
+                JOIN transactions_categories_xref AS xr
+                    ON xr.transaction_id = t.id
+                JOIN categories AS c
+                    ON c.id = xr.category_id
+                WHERE t.description=%s;
+                """
+            new_category = db_conn.execute_scalar(q, ('WheelWorks',))
+        self.assertEqual(new_category, 'car upkeep')
+
+        # TODO add testing coverage for malformed input file
     
