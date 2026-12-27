@@ -265,41 +265,51 @@ class TestFinDB(unittest.TestCase):
 
         # Add some data (new data, to keep this test independent of the others)
         accnt_name = "test_get_uncat_accnt"
+        accnt_id1 = self.FinDB.add_data_source(source_name=accnt_name)
+        accnt_name2 = "test_get_uncat_accnt2" # we return all uncategorized for all accounts
+        accnt_id2 = self.FinDB.add_data_source(source_name=accnt_name2)
         cat_scheme_name = "test_get_uncat"
         cat_id = self.FinDB.add_categorization_scheme(cat_scheme_name)
 
-        with self.assertRaises(psql_errors.NotNullViolation):
-            _ = self.FinDB.get_uncategorized(accnt_name=accnt_name, categorization=cat_scheme_name)
-
-        # Now add the account
-        accnt_id = self.FinDB.add_data_source(source_name=accnt_name)
-
         # Add some transactions
-        metadatum_id = self.FinDB.execute_scalar(
+        metadatum_id1 = self.FinDB.execute_scalar(
             "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
             (
                 date(year=2026, month=12, day=1),
                 self.params["user"],
                 "transactions_file_cats.csv",
                 "zz7816bf7f01cfea414140de5dae2225b00361a396178a9cb410ff61f20015aa",
-                accnt_id
+                accnt_id1
                 )
         )
+        metadatum_id2 = self.FinDB.execute_scalar(
+                "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+                (
+                    date(year=2026, month=12, day=1),
+                    self.params["user"],
+                    "transactions_file_cats2.csv",
+                    "zz7816bf7f01cfea414140de5dae2225b11361a396178a9cb410ff61f20015aa",
+                    accnt_id2
+                    )
+            )
 
         # TODO add some descriptions with more funny characters to make sure they all come back as entered
         self.FinDB.execute_action(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-            (date(year=2021, month=4, day=1), Decimal('-250.00'), 'GroceriesRUs', metadatum_id))
+            (date(year=2021, month=4, day=1), Decimal('-250.00'), 'GroceriesRUs', metadatum_id1))
         self.FinDB.execute_action(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-            (date(year=2021, month=4, day=1), Decimal('-55.00'), 'Shell', metadatum_id))
+            (date(year=2021, month=4, day=1), Decimal('-55.00'), 'Shell', metadatum_id1))
         self.FinDB.execute_action(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-            (date(year=2021, month=4, day=3), Decimal('-1000.00'), 'Plumbers R Us!', metadatum_id))
+            (date(year=2021, month=4, day=3), Decimal('-1000.00'), 'Plumbers R Us!', metadatum_id2))
 
-        uncat_dict_list = self.FinDB.get_uncategorized(accnt_name = accnt_name, categorization=cat_scheme_name)
-        self.assertEqual(len(uncat_dict_list), 3)
-        test_desc = [u['description'] for u in uncat_dict_list if u['posted_date']==date(2021, 4, 3)][0]
+        # Transactions from other tests will show up as uncategorized here, so a simple check of uncat_dict_list
+        # is less likely to be deterministic
+        uncat_dict_list = self.FinDB.get_uncategorized(categorization=cat_scheme_name)
+        uncat_dict_list_pruned = [u for u in uncat_dict_list if u['account_name']==accnt_name or u['account_name']==accnt_name2]
+        self.assertEqual(len(uncat_dict_list_pruned), 3)
+        test_desc = [u['description'] for u in uncat_dict_list_pruned if u['posted_date']==date(2021, 4, 3)][0]
         self.assertEqual(test_desc, 'Plumbers R Us!', "get_uncategorized did not return correct description")
 
         # Now categorize one of these transactions and make sure we don't return it again
@@ -315,17 +325,19 @@ class TestFinDB(unittest.TestCase):
             "INSERT INTO transactions_categories_xref (transaction_id, category_id) VALUES (%s,%s);",
             (trans_id, this_cat_id)
         )
-        new_uncat_dict_list = self.FinDB.get_uncategorized(accnt_name = accnt_name, categorization=cat_scheme_name)
-        self.assertEqual(len(new_uncat_dict_list), 2)
-        test_desc2 = [u['description'] for u in new_uncat_dict_list if u['posted_date']==date(2021, 4, 1)]
+        new_uncat_dict_list = self.FinDB.get_uncategorized(categorization=cat_scheme_name)
+        new_uncat_dict_list_pruned = [u for u in new_uncat_dict_list if u['account_name']==accnt_name or u['account_name']==accnt_name2]
+        self.assertEqual(len(new_uncat_dict_list_pruned), 2)
+        test_desc2 = [u['description'] for u in new_uncat_dict_list_pruned if u['posted_date']==date(2021, 4, 1)]
         self.assertEqual(len(test_desc2), 1)
         self.assertEqual(test_desc2[0], 'Shell', "get_uncategorized did not return correct description with some transactions categorized")
 
         # Check specificity to this categorization scheme
         new_cat_scheme_name = "test_get_uncat_2"
         cat_id = self.FinDB.add_categorization_scheme(new_cat_scheme_name)
-        new_uncat_dict_list = self.FinDB.get_uncategorized(accnt_name = accnt_name, categorization=new_cat_scheme_name)
-        self.assertEqual(len(new_uncat_dict_list), 3)
+        new_uncat_dict_list2 = self.FinDB.get_uncategorized(categorization=new_cat_scheme_name)
+        new_uncat_dict_list2_pruned = [u for u in new_uncat_dict_list2 if u['account_name']==accnt_name or u['account_name']==accnt_name2]
+        self.assertEqual(len(new_uncat_dict_list2_pruned), 3)
                 
 
     def test_categorize_transactions(self):

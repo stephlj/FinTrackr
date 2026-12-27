@@ -138,6 +138,59 @@ as well as balances calculated as a result of all logged transactions on that ac
 
 You'll be prompted for the password associated with `<username>`.
 
+### Categorize transactions
+
+Transactions can be associated with a category (e.g., `groceries`, `house upkeep`). Categories are associated with a particular categorization scheme, which is associated with the user who creates it. Each transaction can be assigned to only one category per categorization scheme; but can be assigned to two categories from different schemes. (So two users can have different categories for the same transaction, or the same user can have two categorization schemes.) Categories are cross-account (transactions from multiple accounts can have the same category.)
+
+Add a new categorization scheme:
+```
+python ./src/fintrackr/add_categorization.py <categorization_name> <username> [<server IP>]
+```
+where:
+- `<categorization_name>` is the name of the categorization scheme to add. If it already exists, the script will abort without adding anything.
+
+- `<username>` to connect to the db
+
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
+
+You'll be prompted for the password associated with `<username>`.
+
+Add a category to an existing scheme:
+```
+python ./src/fintrackr/add_category.py --cat_scheme_name=<categorization_name> --category_name=<category_name> --user=<username> --freq=[<frequency>] --other=[<other>] host=[<server IP>]
+```
+
+where:
+
+- `<cat_scheme_name>` is the name of the categorization scheme that this category belongs to. The categorization must already exist in the db.
+
+- `<category_name>`: name for this category (e.g. "food")
+
+- `<username>` to connect to the db
+
+- optional: `<frequency>`: frequency of transactions in this category. Must be of type `recurrance` defined at the top of the schema file (`{monthly, annual, irregular}`. A default value of `irregular` will be assigned if no value is passed.)
+
+- optional: `<other>`: any other label you want to assign to this category, so categories can be grouped for downstream analysis. E.g., "discretionary" (vs essential) expenses.
+
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
+
+You'll be prompted for the password associated with `<username>`.
+
+Categorize transactions: Can be done manually, via classical ML model or via small local LLM.
+```
+python ./src/fintrackr/categorize.py --cat_scheme_name=<categorization_name> --user=<username> --model=[<model>] --results_path=[<path to csv>] host=[<server IP>]
+```
+
+where:
+- `cat_scheme_name` is name of the categorization scheme to add categories under
+- `user` to connect to the db
+- `model`: optional, how to categorize (manual, ML, LLM). Ignored if `results` is also passed
+- `save_path`: optional, path to save a csv for manual categorization. Will not overwrite if file exists already. Only used if `model` is 'manual' and `results_path` is not passed.
+- `results_path`: optional, path to a csv of manual categorizations
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
+
+You'll be prompted for the password associated with `<username>`.
+
 
 ## Getting started
 
@@ -211,7 +264,8 @@ To regenerate the schema diagram, run `SQL_to_EDL.py` (as a script) or `convert_
 ## TODO 
 - switch to dbcommons version of config_params_for_tests (generalize, pass "fin" prefix or something)
 - Log a warning if an uploaded transaction file has no overlap with transactions already in db?
-- Possibly need to change permissions so that two users can see the same accounts/tables
+- Add multiple user tests to see who can see, who can edit what. One user shouldn't be able to add categories under someone else's scheme, but should be able to view and categorize transactions uploaded by a different user.
+- Clean up class setup in DataLoader, Categorizer - should they both be subclassed from a generalized class? 
 - In tests: Use Decimal literals rather than string conversion of floats (may not be cross-platform stable)
 - Automatically infer transactions to ignore (e.g. credit card payments from checking account, if have both lists of transactions and can compare)?
 - Infer, or at least check, recurring charges and their frequencies

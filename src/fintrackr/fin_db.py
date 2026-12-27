@@ -55,10 +55,13 @@ class FinDB(DBConn):
                     (self.user, scheme_name)
                 )
 
-        if len(cat_id_list)>0:
-            self._logger.info(f"Added {scheme_name} as a categorization scheme for user {self.user}")
-
         return cat_id_list[0]["id"]
+    
+    def list_recurrances(self)->List[str]:
+        # TODO fix this return from postgres it's janky
+        recurrances_list = self.execute_query(query="SELECT enum_range(NULL::recurrance);")
+        recurrances_str = recurrances_list[0]["enum_range"][1:-1]
+        return recurrances_str.split(',')
     
     def list_all_categories(self, categorization: str) -> List[str]:
         # Returns a list of all categories that tranasactions can be assigned to, for a particular categorization scheme
@@ -260,10 +263,7 @@ class FinDB(DBConn):
         if categorization_scheme_id is None:
             raise psycopg.errors.NotNullViolation(f"Categorization scheme {categorization_scheme} does not exist; cannot add categories")
 
-        # TODO fix this return from postgres it's janky
-        recurrances_list = self.execute_query(query="SELECT enum_range(NULL::recurrance);")
-        recurrances_str = recurrances_list[0]["enum_range"][1:-1]
-        recurrances = recurrances_str.split(',')
+        recurrances = self.list_recurrances()
         if frequency is not None and frequency not in recurrances:
             msg = f"{frequency} not an allowed value (accepted values are: {recurrances})"
             self._logger.error(msg)
@@ -292,17 +292,14 @@ class FinDB(DBConn):
                 )
                 
     
-    def get_uncategorized(self, accnt_name: str, categorization: str) -> List[dict]:
+    def get_uncategorized(self, categorization: str) -> List[dict]:
         """
-        Return a list of transactions with no categories under the scheme named `categorization`, for a particular account.
+        Return a list of transactions for all accounts with no categories under the scheme named `categorization`.
         Note that we do NOT return Transactions data classes, because we want to keep the associated id from the db.
+        We also return the account name the transaction is associated with, for more info for determining the correct category.
         """
 
-        source_id= self.get_data_source_id(accnt_name)
-        if source_id is None:
-            raise psycopg.errors.NotNullViolation(f"Account {accnt_name} does not exist; cannot return uncategorized transactions for that account")
-
-        cat_id= self.get_categorization_id(categorization)
+        cat_id = self.get_categorization_id(categorization)
         if cat_id is None:
             raise psycopg.errors.NotNullViolation(f"Categorization named {categorization} does not exist; cannot return uncategorized transactions for that scheme")
         
@@ -314,16 +311,15 @@ class FinDB(DBConn):
                     JOIN categories AS c ON c.id = x.category_id
                     WHERE c.categorization_id=%s
                 )
-                SELECT t.id, {col_names_str}
+                SELECT t.id, s.account_name, {col_names_str}
                 FROM transactions AS t
                 JOIN data_load_metadata AS m ON m.id = t.metadatum_id
                 JOIN data_sources AS s ON s.id = m.data_source_id
                 LEFT JOIN xc ON xc.transaction_id = t.id
-                WHERE s.account_name=%s
-                AND xc.id IS NULL;
+                WHERE xc.id IS NULL;
             """
 
-        return self.execute_query(query=query, vals=(cat_id,accnt_name))
+        return self.execute_query(query=query, vals=(cat_id,))
     
     # def get_categorized(self, categorization: str) -> dict[List[Transaction]]:
     #     """

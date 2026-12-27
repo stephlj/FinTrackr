@@ -9,7 +9,6 @@ Copyright (c) 2026 Stephanie Johnson
 """
 
 import os
-import csv
 import yaml
 import logging
 import re
@@ -20,7 +19,7 @@ from collections import Counter
 
 from dbcommons.utils import check_csv_path
 from fintrackr.fin_dataclasses import TRANS_COL_NAMES, Transaction
-from fintrackr.utils import CONFIG_PATH
+from fintrackr.utils import CONFIG_PATH, read_rows, write_header_csv
 
 not_money = r"^-?\d+$"
 
@@ -29,12 +28,6 @@ class ColMatch(NamedTuple):
     col_type: str
 
 logger = logging.getLogger(__name__)
-
-def read_rows(path: str)->list[list[str]]:
-    # TODO see nice to haves in review - add encoding and so forth
-    with open(path, mode='r') as f:
-        # Strip spaces around entries on load (particularly important if there's a header row)
-        return [[cell.strip() for cell in row] for row in csv.reader(f)]
 
 def get_trans_header_aliases(config_path: str=CONFIG_PATH)->dict:
     trans_aliases = {}
@@ -149,11 +142,7 @@ def write_reformatted(path_to_output: str, data_rows: list[list[str]], header_co
             new_row[k] = r[header_col_dict[k]]
         corrected_dict_list.append(new_row)
 
-    with open(path_to_output, 'w', newline='') as newf:
-        writer=csv.DictWriter(newf, fieldnames=TRANS_COL_NAMES)
-        writer.writeheader()
-        for r in corrected_dict_list:
-            writer.writerow(r)
+    write_header_csv(path=path_to_output, header=TRANS_COL_NAMES, rows=corrected_dict_list)
     return path_to_output
     
 
