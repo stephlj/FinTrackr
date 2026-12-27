@@ -37,4 +37,4 @@ if __name__ == "__main__":
     args=parser.parse_args()
     
     with Categorizer(user=args.user, host=args.host) as cat:
-        cat.categorize(categorization_scheme=args.cat_scheme_name, model=args.model, out_path=args.save_path, model_results=args.results_path)
+        cat.categorize(categorization_scheme=args.cat_scheme_name, model=args.model, out_path=args.save_path, manual_results=args.results_path)
