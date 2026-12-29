@@ -235,7 +235,7 @@ class TestFinDB(unittest.TestCase):
         frequency = "monthly"
         other = "essential"
 
-        with self.assertRaises(psql_errors.NotNullViolation):
+        with self.assertRaises(ValueError):
             _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label=label, frequency=frequency, other=other)
 
         _ = self.FinDB.add_categorization_scheme(cat_scheme_name)

@@ -51,12 +51,10 @@ class FinDB(DBConn):
     def add_categorization_scheme(self, scheme_name: str) -> int:
         # Returns id after insertion.
         # Categorization scheme is associated in the db with the user executing the action
-        cat_id_list = self.execute_query(
+        return self.execute_scalar(
                     "INSERT INTO categorizations (username, categorization_name) VALUES (%s,%s) RETURNING id;",
                     (self.user, scheme_name)
                 )
-
-        return cat_id_list[0]["id"]
     
     def list_recurrances(self)->List[str]:
         # TODO fix this return from postgres it's janky
@@ -262,7 +260,9 @@ class FinDB(DBConn):
         """
         categorization_scheme_id= self.get_categorization_id(categorization_scheme)
         if categorization_scheme_id is None:
-            raise psycopg.errors.NotNullViolation(f"Categorization scheme {categorization_scheme} does not exist; cannot add categories")
+            msg = f"Categorization scheme {categorization_scheme} does not exist; cannot add categories"
+            self._logger.error(msg)
+            raise ValueError(msg)
 
         recurrances = self.list_recurrances()
         if frequency is not None and frequency not in recurrances:
@@ -302,7 +302,9 @@ class FinDB(DBConn):
 
         cat_id = self.get_categorization_id(categorization)
         if cat_id is None:
-            raise psycopg.errors.NotNullViolation(f"Categorization named {categorization} does not exist; cannot return uncategorized transactions for that scheme")
+            msg = f"Categorization named {categorization} does not exist; cannot return uncategorized transactions for that scheme"
+            self._logger.error(msg)
+            raise ValueError(msg)
         
         col_names_str = ", ".join(f"t.{n}" for n in TRANS_COL_NAMES)
         
