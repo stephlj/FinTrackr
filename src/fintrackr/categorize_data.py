@@ -142,7 +142,9 @@ class Categorizer:
                 for r in uncategorized:
                     r['category_label']=''
                 write_header_csv(path=out_path, header=uncategorized[0].keys(), rows=uncategorized)
+                existing_categories = self.conn.list_all_categories(categorization=categorization_scheme)
                 self._logger.info(f"Saved uncategorized transactions to {out_path}; awaiting user's manual edits and re-upload")
+                self._logger.info(f"Note: existing categories that can be used as labels: {existing_categories}")
             
             elif model=='ML':
                 self._logger.warning('ML model categorization not implemented yet')

@@ -449,5 +449,5 @@ class TestDBIntegrations(unittest.TestCase):
             Cat.categorize(categorization_scheme=cat_scheme_name, model='manual', out_path=csv_out)
         self.assertFalse(os.path.isfile(csv_out))
 
-        # TODO add testing coverage for malformed input file
+        # TODO add testing coverage for malformed input file (see Claude's review)
     
