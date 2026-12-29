@@ -2,15 +2,14 @@
 
 import unittest
 
-import fintrackr.display_budget
+import fintrackr.display_budget as budget
 
-class TestPlotAccntBalances(unittest.TestCase):
+class TestDisplayBudget(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.expenses=[]
 
     def test_calc_monthly_avgs():
-        # This might end up needing a db connection ...
         pass
 
     def test_display_report():

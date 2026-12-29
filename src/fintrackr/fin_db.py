@@ -322,10 +322,10 @@ class FinDB(DBConn):
     #     """
     #     pass
 
-    def get_categorized(self, categorization: str, date_range: List[date]) -> List[Transaction]:
+    def get_categorized(self, categorization: str, date_range: List[date]) -> List[dict]:
         """
-        Return a dict of Transactions, with category_label in place of description, for the categorization scheme with name categorization.
-        Only for transactions in date range.
+        Return a list of dicts, one dict per row from the db, of transactions joined with their category info per the 
+        categorization scheme input arg.
         """
         cat_scheme_id = self.get_categorization_id(scheme_name=categorization)
         if cat_scheme_id is None:
@@ -347,7 +347,7 @@ class FinDB(DBConn):
         date_range.sort()
 
         trans_query = f"""
-            SELECT t.posted_date, t.amount, c.label
+            SELECT t.posted_date, t.amount, c.label, c.frequency, c.other
             FROM transactions AS t
             JOIN transactions_categories_xref AS x ON x.transaction_id = t.id
             JOIN categorizations AS s ON s.id = x.categorization_id
@@ -356,9 +356,7 @@ class FinDB(DBConn):
             AND s.categorization_name=%s;
         """
 
-        categorized = self.execute_query(query=trans_query, vals=(date_range[0],date_range[1],categorization))
-
-        return [Transaction(posted_date=c['posted_date'],amount=c['amount'],description=c['label']) for c in categorized]
+        return self.execute_query(query=trans_query, vals=(date_range[0],date_range[1],categorization))
             
     
     def categorize_transactions(self, categorized_trans: dict[int, str], categorization: str)-> int:

@@ -6,19 +6,46 @@ import argparse
 import datetime
 import yaml
 import logging
+import pandas as pd
 
 from fintrackr.fin_db import FinDB
-from fintrackr.fin_dataclasses import Transaction
 from fintrackr.utils import CONFIG_PATH, date_format, DEFAULT_LOGGING_FORMAT
 
 logger = logging.getLogger(__name__)
 
-def get_categorized_expenses(cat_name: str, 
+def get_categorized_trans(cat_name: str, 
                              date_range: list[datetime.date], 
                              username: str, 
                              pw: str | None=None, 
                              db_config: str = '', 
-                             host: str = "localhost") -> list[Transaction]| None:
+                             host: str = "localhost") -> pd.DataFrame| None:
+    """
+    Get categorized transactions within a date range and reformat for downtream use.
+
+    Parameters
+    ----------
+    cat_name : str
+        categorization scheme name
+    date_range : list[datetime.date]
+        [start_date, end_date] to pull transactions between
+    username : str
+        For connecting to db
+    pw : str
+        For testing - otherwise user will be prompted to enter in the terminal
+    db_config : str
+        Tests pass a testing config, prod looks up the prod config
+    host : str
+        Machine to connect to for the db (defaults to this machine)
+
+    Return
+    ------
+    pd.DataFrame | None
+        One row per transaction. Columns are day, month, year of transaction (one column each),
+        transaction amount, category label, category frequncy, category 'other' value.
+        Note 'other' can have null values; nothing else should.
+        Returns None if there are no categorized transactions in this date range.
+    """
+    
     
     if db_config=='':
         db_config = CONFIG_PATH
@@ -42,12 +69,22 @@ def get_categorized_expenses(cat_name: str,
         return None
     else:
         logger.info(f"Calculating montly budget based on {len(expenses)} transactions that are categorized, out of {total_trans} in this date range")
-        return expenses
+        vals = {keys: [d[keys] for d in expenses] for keys in expenses[0]}
+        expenses_df = pd.DataFrame(vals)
+        # Expand the posted_date column into year, month, day columns
+        expenses_df['posted_date'] = pd.to_datetime(expenses_df['posted_date'])
+        expenses_df['year'] = expenses_df['posted_date'].dt.year
+        expenses_df['month'] = expenses_df['posted_date'].dt.month
+        expenses_df['day'] = expenses_df['posted_date'].dt.day
 
-def calc_monthly_avgs(expenses: list[Transaction]):
+        # TODO do I need to convert null 'others' to something more amenable?
+        
+        return expenses_df
+
+def calc_monthly_avgs(cat_trans: pd.DataFrame)->dict:
     pass
 
-def display_report():
+def display_report(avgs: dict)->None:
     pass
 
 if __name__ == "__main__":
@@ -62,14 +99,14 @@ if __name__ == "__main__":
 
     args=parser.parse_args()
 
-    expenses = get_categorized_expenses(cat_name=args.categorization, 
+    cat_trans = get_categorized_trans(cat_name=args.categorization, 
                                         date_range=[datetime.datetime.strptime(args.start_date, date_format).date(), 
                                                                 datetime.datetime.strptime(args.end_date, date_format).date()],
                                         username=args.user,
                                         pw=args.pw,
                                         host=args.host)
     
-    if expenses is not None:
-        avgs = calc_monthly_avgs(expenses)
+    if cat_trans is not None:
+        avgs = calc_monthly_avgs(cat_trans = cat_trans)
         
-        display_report(avgs)
+        display_report(avgs=avgs)
