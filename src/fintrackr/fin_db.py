@@ -45,7 +45,8 @@ class FinDB(DBConn):
         return source_id_list[0]["id"]
 
     def get_categorization_id(self, scheme_name: str) -> int | None:
-        return self.execute_scalar("SELECT id FROM categorizations WHERE LOWER(categorization_name)=LOWER(%s);", (scheme_name,))
+        # Only return the id for this user
+        return self.execute_scalar("SELECT id FROM categorizations WHERE LOWER(categorization_name)=LOWER(%s) AND username=%s;", (scheme_name,self.user))
     
     def add_categorization_scheme(self, scheme_name: str) -> int:
         # Returns id after insertion.
