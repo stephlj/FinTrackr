@@ -2,9 +2,9 @@
 
 Users provide csvs of transactions (e.g. downloaded credit card statements from your bank), and, optionally, balances for accounts.
 
-FinTrackr will then classify each transaction (expense or income) by category (groceries, eating out, etc) and whether the expense is recurring, and on what frequency. Initially classification will be manual, but v2 will use an ML model (classical or small local LLM, TBD).
+FinTrackr will then classify each transaction (expense or income) by category (groceries, eating out, etc) and whether the expense is recurring, and on what frequency. Initially classification will be manual, but v2 will use an ML model (classical and/or local LLM).
 
-Security: the database and categorizations run locally.
+Security: the database and model training and inference run locally.
 
 ## Example usage
 
@@ -187,6 +187,25 @@ where:
 - `model`: optional, how to categorize (manual, ML, LLM). Ignored if `results` is also passed
 - `save-path`: optional, path to save a csv for manual categorization. Will not overwrite if file exists already. Only used if `model` is 'manual' and `results-path` is not passed.
 - `results-path`: optional, path to a csv of manual categorizations
+- optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
+
+You'll be prompted for the password associated with `<username>`.
+
+### Display a report of average monthly expenses over a date range
+
+In the terminal, run
+
+``` 
+python ./src/fintrackr/display_budget.py --user=<username> --categorization=<categorization scheme name> --start-date=<start_date> [--end-date=<end_date>] [<server IP>]
+```
+
+where:
+- `<username>` to connect to the db
+
+- `<categorization scheme name>`: Which categorization scheme to use to group expenses into categories that are then displayed as monthly averages
+
+- Monthly averages will be plotted between `<start_date>` and `<end_date>` (if provided), or today's date. 
+
 - optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
 
 You'll be prompted for the password associated with `<username>`.

@@ -11,9 +11,8 @@ import mplcursors
 import matplotlib.pyplot as plt
 
 from typing import List
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
-from datetime import datetime
 
 from fintrackr.fin_db import FinDB
 from fintrackr.fin_dataclasses import Transaction, Balance
