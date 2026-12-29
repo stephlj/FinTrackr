@@ -281,11 +281,12 @@ Tests use `unittest` and are run with `pytest`. (For quick debugging: Add `-s` o
 To regenerate the schema diagram, run `SQL_to_EDL.py` (as a script) or `convert_to_EDL` from `SQL_to_EDL.py` in DBCommons. A file `schema_EDL.txt` will appear in `src/fintrackr`.
 
 ## TODO 
+- Add multiple user tests to see who can see, who can edit what. One user shouldn't be able to add categories under someone else's scheme, but should be able to view and categorize transactions uploaded by a different user.
 - switch to dbcommons version of config_params_for_tests (generalize, pass "fin" prefix or something)
 - see recent Claude review: reduce redunancy/rewriting of dbcommons, including how often I open the config file (make that a dbcommons util)
 - Log a warning if an uploaded transaction file has no overlap with transactions already in db?
-- Add multiple user tests to see who can see, who can edit what. One user shouldn't be able to add categories under someone else's scheme, but should be able to view and categorize transactions uploaded by a different user.
 - Clean up class setup in DataLoader, Categorizer - should they both be subclassed from a generalized class? 
+- Clean up tests: as in test_db_integrations, set up common stuff in test_fin_db. Otherwise if I change the schema it'll be a nightmare to change all the tests
 - In tests: Use Decimal literals rather than string conversion of floats (may not be cross-platform stable)
 - Automatically infer transactions to ignore (e.g. credit card payments from checking account, if have both lists of transactions and can compare)?
 - Infer, or at least check, recurring charges and their frequencies

@@ -18,7 +18,7 @@ def get_categorized_expenses() -> | None:
         db_name = config["db"]["db_name"]
 
     with FinDB(user=args.user,db_name=db_name, host=args.host) as dbconn:
-        all_accnts = dbconn.list_all_accnts()
+        all_accnts = dbconn.get_all_data_sources()
         total_trans = 0
         for a in all_accnts:
             total_trans += len(dbconn.get_transactions_in_date_range(accnt_name=a, date_range=[datetime.datetime.strptime(args.start_date, date_format).date(), 

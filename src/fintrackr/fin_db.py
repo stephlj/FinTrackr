@@ -315,12 +315,51 @@ class FinDB(DBConn):
 
         return self.execute_query(query=query, vals=(cat_id,))
     
-    # def get_categorized(self, categorization: str) -> dict[List[Transaction]]:
+    # def get_training_data(self, categorization: str, date_range: List[date]) -> dict[str, List[Transaction]]:
     #     """
     #     Return a dict of {category_label: List[Transactions] with that label} for the categorization scheme with name categorization.
-    #     Mainly to produce training data. TBD whether I want to train a model per account; right now this returns everything
+    #     TODO to use this for training data, is the account name for each transaction helpful too?
     #     """
     #     pass
+
+    def get_categorized(self, categorization: str, date_range: List[date]) -> List[Transaction]:
+        """
+        Return a dict of Transactions, with category_label in place of description, for the categorization scheme with name categorization.
+        Only for transactions in date range.
+        """
+        cat_scheme_id = self.get_categorization_id(scheme_name=categorization)
+        if cat_scheme_id is None:
+            msg = f"Categorization named {categorization} does not exist; cannot return uncategorized transactions for that scheme"
+            self._logger.error(msg)
+            raise ValueError(msg)
+
+        if len(date_range) != 2:
+            log_msg = f"Date range must be list of length 2; got instead {date_range}"
+            self._logger.error(log_msg)
+            raise ValueError(log_msg)
+        
+        if (type(date_range[0]) != date) or (type(date_range[1]) != date):
+            # date_range.sort() will do the wrong thing if this isn't date format
+            log_msg = f"Date range must be in datetime.date format; got instead {date_range}"
+            self._logger.error(log_msg)
+            raise TypeError(log_msg)
+        
+        date_range.sort()
+
+        trans_query = f"""
+            SELECT t.posted_date, t.amount, c.label
+            FROM transactions AS t
+            JOIN transactions_categories_xref AS x ON x.transaction_id = t.id
+            JOIN categorizations AS s ON s.id = x.categorization_id
+            JOIN categories AS c ON c.id = x.category_id
+            WHERE t.posted_date BETWEEN %s AND %s
+            AND s.categorization_name=%s;
+        """
+
+        categorized = self.execute_query(query=trans_query, vals=(date_range[0],date_range[1],categorization))
+
+        return [Transaction(posted_date=c['posted_date'],amount=c['amount'],description=c['label']) for c in categorized]
+            
     
     def categorize_transactions(self, categorized_trans: dict[int, str], categorization: str)-> int:
         """

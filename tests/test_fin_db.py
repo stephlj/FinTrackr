@@ -424,3 +424,66 @@ class TestFinDB(unittest.TestCase):
         recatgorize = {trans_ids[0]: 'eating out'}
         with self.assertRaises(psql_errors.UniqueViolation):
             _ = self.FinDB.categorize_transactions(categorized_trans=recatgorize, categorization=categorization_scheme)
+
+    def test_get_categorized(self):
+        # Set up data in the db for this test
+        accnt_name = "test_get_cat"
+        accnt_name2 = "test_get_cat2"
+        accnt_id = self.FinDB.add_data_source(source_name=accnt_name)
+        accnt_id2 = self.FinDB.add_data_source(source_name=accnt_name2)
+        metadatum_id = self.FinDB.execute_scalar(
+            "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+            (
+                date(year=2026, month=6, day=12),
+                self.params["user"],
+                "trans_file1.csv",
+                "zz7817bf7f01cfea404040de5dae2225b00361a396178a9cb410ff61f20015aa",
+                accnt_id
+                )
+        )
+        metadatum_id2 = self.FinDB.execute_scalar(
+            "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+            (
+                date(year=2026, month=6, day=13),
+                self.params["user"],
+                "trans_file2.csv",
+                "zz7817bf7f01cfea404040de5dad2225b00361a396178a9cb410ff61f20015aa",
+                accnt_id2
+                )
+        )
+        trans_ids = []
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2026, month=5, day=1), Decimal('-2501.21'), 'DavidNShultz', metadatum_id)))
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2026, month=5, day=2), Decimal('-100.22'), 'Vons', metadatum_id)))
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2026, month=6, day=1), Decimal('5000.00'), 'salary', metadatum_id2)))
+        trans_ids.append(self.FinDB.execute_scalar(
+            "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
+            (date(year=2020, month=5, day=20), Decimal('-21.91'), 'Venmo', metadatum_id2)))
+        categorization_scheme = "test_get_cat"
+        categorization_scheme2 = "test_get_cat_other"
+        self.FinDB.add_categorization_scheme(scheme_name=categorization_scheme)
+        self.FinDB.add_categorization_scheme(scheme_name=categorization_scheme2)
+        cat_labels = ['rent','food','income','eating out']
+        self.FinDB.add_category(categorization_scheme=categorization_scheme, label=cat_labels[0])
+        self.FinDB.add_category(categorization_scheme=categorization_scheme, label=cat_labels[1])
+        self.FinDB.add_category(categorization_scheme=categorization_scheme, label=cat_labels[2])
+        self.FinDB.add_category(categorization_scheme=categorization_scheme2, label=cat_labels[3])
+        categorized_trans = {trans_ids[0]: cat_labels[0], 
+                                trans_ids[1]: cat_labels[1], 
+                                trans_ids[2]: cat_labels[2]}
+        categorized_trans2 = {trans_ids[3]: cat_labels[3]}
+        rows_added = self.FinDB.categorize_transactions(categorized_trans=categorized_trans, categorization=categorization_scheme)
+        self.assertEqual(rows_added,3)
+        # Categorize one transaction under a different scheme to make sure we don't get it
+        _ = self.FinDB.categorize_transactions(categorized_trans=categorized_trans2, categorization=categorization_scheme2)
+
+        all_categorized = self.FinDB.get_categorized(categorization=categorization_scheme, 
+                                                     date_range=[date(year=2026,month=1,day=1),date(year=2027,month=1,day=1)])
+        self.assertEqual(len(all_categorized), 3)
+
+        
