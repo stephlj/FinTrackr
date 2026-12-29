@@ -26,17 +26,45 @@
 - Clear, but as concise as possible. I want to know what should change, why, and the idea behind the fix. A review
   identifies problems and conceptual solutions; it is not an implementation plan.
 - Prefer bullet points and numbered lists over paragraphs.
-- Use as few words as possible. Say each point once, where it belongs, and refer to it elsewhere by its ID (B1, S6)
-  instead of restating it. For example:
+- Use as few words as possible. Say each point once, where it belongs. For example:
   - Summary "Top issues": ID and a short title only; the details live in the finding.
   - Tradeoffs: don't restate the solution as a pro.
   - A fix suggested in one finding (e.g. "use `argparse`") isn't repeated as a separate Nit.
   - Tracker: don't repeat what the review body already says.
+- Each fix appears in exactly one place: the finding that owns it. Don't add a bullet whose only content is a pointer to
+  another finding. For example, "schema.sql:74: the comment (B2)" in a docs finding, when B2 already fixes that comment:
+  in a long file, I can't tell what it means without scrolling to B2. When one finding depends on another, say what it
+  depends on in words, not only by ID: "needs the `UNIQUE (transaction_id, categorization_id)` constraint from B2", not
+  "needs B2".
+- One change per bullet. If a bullet needs "also", split it into two bullets. For example, a bullet that asks for a shared
+  column-name constant and "also" an `ORDER BY` is two bullets.
+- Name every referent. Use the exact name, or quote the code: the constraint or index definition, the function, the flag,
+  the error message or log line. Don't use a description that leaves me guessing which code you mean. Don't use "it",
+  "them", "this" or "that" unless the noun they stand for is in the same sentence. For example:
+  - Vague: "`NOT NULL`, the two unique indexes and the new `UNIQUE` only reach a fresh database. If your real `fin_db`
+    already exists, it has none of them."
+  - Precise: "A `fin_db` created before this branch is missing `CREATE UNIQUE INDEX username_categorization_name_lower_key ...`,
+    `CREATE UNIQUE INDEX categories_label_lower_key ...`, ..., because `schema.sql` runs only when a database is created."
+- Write each requested change as an instruction: what to change (be exact, e.g. which parameter, not just which
+  function), what it is now, and what it should become. Use the imperative ("make", "rename", "delete"). The present tense
+  ("X documents Y") reads like a description of the current code. Don't use code-shaped shorthand like "`f(x: dict)`:
+  `dict[int, str]`" either: the colon reads as a return type hint. For example:
+  - Unclear: "`categorize_transactions(categorized_trans: dict, ...)`: `dict[int, str]` documents the expected shape."
+  - Clear: "In `categorize_transactions`, change the type hint of the `categorized_trans` parameter from `dict` to
+    `dict[int, str]`, to document the shape the function expects (transaction id → category label)."
+- Removals: name exactly what to delete, and what next to it must stay. For example, "remove the unused `logger` in the
+  three CLIs" led to the needed `logging.basicConfig(...)` line being deleted too. The precise version: "delete
+  `logger = logging.getLogger(__name__)`; keep `logging.basicConfig(...)`".
+- Keep the review self-contained. Copy into it whatever I need to act on (SQL, wording, names). Don't point to files outside
+  version control, like plans or other reviews, for that content: they change.
 - Concise never means unexplained: spell out abbreviations and explain technical terms the first time they appear.
-- Fewer words must still be precise: name the concrete input and the concrete outcome, not a category. For example:
+- Fewer words must still be precise: name the concrete input and the concrete outcome, not a category. Quote the error
+  message or log line when there is one. For example:
   - Vague: "header-less CSV guessing silently loads wrong amounts"
   - Precise: "header-less CSV guessing loads the check number as the amount when the first row has one (a README example),
     and blank descriptions when rows end in a trailing comma"
+- Specific doesn't mean code to copy. Outside new SQL (see "Finding format"), describe the fix in words, but name every
+  function, column, flag and line it touches.
 
 ## Finding format
 
@@ -146,6 +174,14 @@ desirable; robust, readable, maintainable code is.
 Write the review to a Markdown file in the top-level `reviews/` folder, named `review_<branch name>.md` (the folder is gitignored).
 In chat, just give the file path and the verdict. If we discuss the review afterwards, or I change the code, record it in
 the Tracker, and update any finding a decision changes.
+
+Follow-up reviews, after I've implemented some of the fixes:
+- Write a new file (`review_<branch name>_v2.md`, `_v3`, …). Don't edit the earlier file.
+- Keep the earlier finding IDs. Give new findings new IDs.
+- After the Summary, add a table with one row per earlier finding: ID, title, and status (done, partly done, open,
+  closed), plus where the remaining work is.
+- Findings list only what's left, each written out in full. Don't write "see v1".
+- Answer my questions about the fixes in their own section, before the findings.
 
 Structure the file as:
 
