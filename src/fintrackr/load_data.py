@@ -12,7 +12,8 @@ from functools import wraps
 from psycopg import errors as psql_errors
 from typing import List
 
-from dbcommons.dataclass_utils import csv_to_dataclass, check_csv_path
+from dbcommons.dataclass_utils import csv_to_dataclass
+from dbcommons.utils import check_csv_path
 
 from fintrackr.fin_db import FinDB
 from fintrackr.utils import CONFIG_PATH

@@ -385,10 +385,13 @@ class TestDBIntegrations(unittest.TestCase):
         self.assertTrue(len(rows[0])==6, "Categorizer did not save a csv with the correct number of columns")
         self.assertEqual(rows[0][-1],'category_label', "Categorizer should have added a column for user to add category")
         self.assertEqual(rows[1][-1],'', "Categorizer should have added a blank column at the end of every row")
+        r_to_test = None
         for r in rows:
             if r[4]=='YourLocalShell':
-                self.assertEqual(r[3],'-24.20')
-                self.assertEqual(r[1],self.accnt2)
+                r_to_test = r
+        self.assertIsNotNone(r_to_test)
+        self.assertEqual(r_to_test[3],'-24.20')
+        self.assertEqual(r_to_test[1],self.accnt2)
 
         # Test we can upload manually categorized transactions
         # First add categories:
