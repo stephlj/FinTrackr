@@ -263,6 +263,7 @@ To regenerate the schema diagram, run `SQL_to_EDL.py` (as a script) or `convert_
 
 ## TODO 
 - switch to dbcommons version of config_params_for_tests (generalize, pass "fin" prefix or something)
+- see recent Claude review: reduce redunancy/rewriting of dbcommons, including how often I open the config file (make that a dbcommons util)
 - Log a warning if an uploaded transaction file has no overlap with transactions already in db?
 - Add multiple user tests to see who can see, who can edit what. One user shouldn't be able to add categories under someone else's scheme, but should be able to view and categorize transactions uploaded by a different user.
 - Clean up class setup in DataLoader, Categorizer - should they both be subclassed from a generalized class? 

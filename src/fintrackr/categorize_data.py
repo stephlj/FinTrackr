@@ -12,6 +12,8 @@ from dbcommons.utils import check_csv_path
 from fintrackr.fin_db import FinDB
 from fintrackr.utils import CONFIG_PATH, read_rows, write_header_csv
 
+CATEGORY_COLUMN = 'category_label'
+
 class Categorizer:
     def __init__(self, user: str, pw: str | None=None, db_config: str="", host: str="localhost"):
         if db_config=='':
@@ -113,7 +115,7 @@ class Categorizer:
             # the csv has the expected header which contains both id and category_label.
             # TODO some error handling here. Also there has got to be a better way!
             id_idx = [h for h in range(0,len(rows[0])) if rows[0][h]=='id'][0]
-            cat_idx = [h for h in range(0,len(rows[0])) if rows[0][h]=='category_label'][0]
+            cat_idx = [h for h in range(0,len(rows[0])) if rows[0][h]==CATEGORY_COLUMN][0]
             labels_dict = {}
             for r in rows[1:]:
                 # skip rows that user didn't categorize (ie category_label is empty str)
@@ -140,7 +142,7 @@ class Categorizer:
                     out_path = os.path.splitext(out_path)[0] + ".csv"
                 # Create a list of dicts to write: Add column category_label for user to fill
                 for r in uncategorized:
-                    r['category_label']=''
+                    r[CATEGORY_COLUMN]=''
                 write_header_csv(path=out_path, header=uncategorized[0].keys(), rows=uncategorized)
                 existing_categories = self.conn.list_all_categories(categorization=categorization_scheme)
                 self._logger.info(f"Saved uncategorized transactions to {out_path}; awaiting user's manual edits and re-upload")
