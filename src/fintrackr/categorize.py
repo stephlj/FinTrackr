@@ -15,11 +15,11 @@ if __name__ == "__main__":
     logging.basicConfig(level="INFO", format=DEFAULT_LOGGING_FORMAT)
 
     parser=argparse.ArgumentParser()
-    parser.add_argument("--cat_scheme_name", help="name of the categorization scheme to add categories under")
-    parser.add_argument("--user", help="username")
-    parser.add_argument("--model", help="optional, how to categorize (manual, ML, LLM)")
-    parser.add_argument("--save_path", help="optional, path to save a csv for manual categorization")
-    parser.add_argument("--results_path", help="optional, path to a csv of manual categorizations")
+    parser.add_argument("--cat-scheme-name",required=True, help="name of the categorization scheme to add categories under")
+    parser.add_argument("--user",required=True, help="username")
+    parser.add_argument("--model", choices=['manual', 'ML', 'LLM'], help="optional, how to categorize (manual, ML, LLM)")
+    parser.add_argument("--save-path", help="optional, path to save a csv for manual categorization")
+    parser.add_argument("--results-path", help="optional, path to a csv of manual categorizations")
     parser.add_argument("--host", default="localhost", help="optional, machine IP running the db (default: this machine)")
 
     args=parser.parse_args()
