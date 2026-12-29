@@ -8,36 +8,43 @@ import yaml
 import logging
 
 from fintrackr.fin_db import FinDB
+from fintrackr.fin_dataclasses import Transaction
 from fintrackr.utils import CONFIG_PATH, date_format, DEFAULT_LOGGING_FORMAT
 
 logger = logging.getLogger(__name__)
 
-def get_categorized_expenses() -> | None:
-    with open(CONFIG_PATH, "r") as config_file:
+def get_categorized_expenses(cat_name: str, 
+                             date_range: list[datetime.date], 
+                             username: str, 
+                             pw: str | None=None, 
+                             db_config: str = '', 
+                             host: str = "localhost") -> list[Transaction]| None:
+    
+    if db_config=='':
+        db_config = CONFIG_PATH
+    
+    with open(db_config, "r") as config_file:
         config = yaml.safe_load(config_file)
         db_name = config["db"]["db_name"]
 
-    with FinDB(user=args.user,db_name=db_name, host=args.host) as dbconn:
+    with FinDB(user=username, pw=pw, db_name=db_name, host=host) as dbconn:
         all_accnts = dbconn.get_all_data_sources()
         total_trans = 0
         for a in all_accnts:
-            total_trans += len(dbconn.get_transactions_in_date_range(accnt_name=a, date_range=[datetime.datetime.strptime(args.start_date, date_format).date(), 
-                                                                        datetime.datetime.strptime(args.end_date, date_format).date()]))
+            total_trans += len(dbconn.get_transactions_in_date_range(accnt_name=a, date_range=date_range))
         if total_trans>0:
-            expenses = dbconn.get_categorized(cat_scheme=args.categorization,
-                                            date_range = [datetime.datetime.strptime(args.start_date, date_format).date(), 
-                                                            datetime.datetime.strptime(args.end_date, date_format).date()])
+            expenses = dbconn.get_categorized(categorization=cat_name, date_range = date_range)
     if total_trans==0:
-        logger.info(f"No transactions logged in date range {args.start_date} to {args.end_date}")
+        logger.info(f"No transactions logged in date range {date_range[0]} to {date_range[1]}")
         return None
     elif len(expenses)==0:
-        logger.info(f"No transactions are categorized in date range {args.start_date} to {args.end_date}")
+        logger.info(f"No transactions are categorized in date range {date_range[0]} to {date_range[1]}")
         return None
     else:
         logger.info(f"Calculating montly budget based on {len(expenses)} transactions that are categorized, out of {total_trans} in this date range")
         return expenses
 
-def calc_monthly_avgs():
+def calc_monthly_avgs(expenses: list[Transaction]):
     pass
 
 def display_report():
@@ -55,9 +62,14 @@ if __name__ == "__main__":
 
     args=parser.parse_args()
 
-    expenses = get_categorized_expenses()    
+    expenses = get_categorized_expenses(cat_name=args.categorization, 
+                                        date_range=[datetime.datetime.strptime(args.start_date, date_format).date(), 
+                                                                datetime.datetime.strptime(args.end_date, date_format).date()],
+                                        username=args.user,
+                                        pw=args.pw,
+                                        host=args.host)
     
     if expenses is not None:
-        avgs = calc_monthly_avgs()
+        avgs = calc_monthly_avgs(expenses)
         
         display_report(avgs)

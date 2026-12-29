@@ -23,6 +23,7 @@ from fintrackr.fin_db import FinDB
 from fintrackr.load_data import DataLoader
 from fintrackr.plot_accnt_balances import plot_accnt_balances
 from fintrackr.categorize_data import Categorizer
+from fintrackr.display_budget import get_categorized_expenses
 
 from utils_for_tests import TEST_CONFIG_PATH, TEST_DATA_PATH, config_params_for_tests
 
@@ -86,7 +87,7 @@ class TestDBIntegrations(unittest.TestCase):
             )
             db_conn.execute_action(
                 "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-                (date(year=2019, month=12, day=4), Decimal('-24.20'), 'YourLocalShell', metadatum_id2))
+                (date(year=2019, month=12, day=4), Decimal('2400.24'), 'salary', metadatum_id2))
             db_conn.execute_action(
                 "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
                 (date(year=2019, month=12, day=19), Decimal('-150.00'), 'WheelWorks', metadatum_id2))
@@ -387,10 +388,10 @@ class TestDBIntegrations(unittest.TestCase):
         self.assertEqual(rows[1][-1],'', "Categorizer should have added a blank column at the end of every row")
         r_to_test = None
         for r in rows:
-            if r[4]=='YourLocalShell':
+            if r[4]=='salary':
                 r_to_test = r
         self.assertIsNotNone(r_to_test)
-        self.assertEqual(r_to_test[3],'-24.20')
+        self.assertEqual(r_to_test[3],'2400.24')
         self.assertEqual(r_to_test[1],self.accnt2)
 
         # Test we can upload manually categorized transactions
@@ -409,7 +410,7 @@ class TestDBIntegrations(unittest.TestCase):
         with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
             rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s AND amount=%s;", ('Safeway',Decimal('-55.00'))))
             rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('Rent',)))
-            rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('YourLocalShell',)))
+            rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('salary',)))
             rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('WheelWorks',)))
         cols.append('category_label')
         cat_labels[3]='' # Make it so user didn't label one transaction
@@ -435,7 +436,7 @@ class TestDBIntegrations(unittest.TestCase):
                     ON c.id = xr.category_id
                 WHERE t.description=%s;
                 """
-            new_category = db_conn.execute_scalar(q, ('YourLocalShell',))
+            new_category = db_conn.execute_scalar(q, ('salary',))
         self.assertEqual(new_category, 'gas')
 
         # Now add any missing categorizations and then check we don't do anything if asked to categorize uncategorized transactions
@@ -453,4 +454,37 @@ class TestDBIntegrations(unittest.TestCase):
         self.assertFalse(os.path.isfile(csv_out))
 
         # TODO add testing coverage for malformed input file (see Claude's review)
+
+    def test_get_categorized_expenses(self):
+        # Categorize some but not all of the transactions this class sets up, under a new scheme
+        cat_scheme = "scheme_get_uncat"
+        with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
+            Cat.add_categorization(categorization_name=cat_scheme)
+
+        cat_labels = ['food','rent','income','car upkeep']
+        with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
+            for c in cat_labels:
+                Cat.add_category(categorization_name=cat_scheme, label=c)
+
+        with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
+            uncategorized = db_conn.get_uncategorized(categorization=cat_scheme)
+            for x in range(0,4):
+                db_conn.categorize_transactions(categorized_trans={uncategorized[x]['id']:cat_labels[x]}, categorization=cat_scheme)
+
+        expenses = get_categorized_expenses(
+            cat_name=cat_scheme, 
+            date_range = [date(year=2008, month=1, day=1), date(year=2020, month=1, day=1)], 
+            username = self.params["user"], 
+            pw = self.params["user_pw"],
+            db_config = TEST_CONFIG_PATH)
+        self.assertEqual(len(expenses),4)
+        expenses.sort(key=lambda t: t.posted_date)
+        self.assertEqual(expenses[0].description,'food')
+
+        self.assertIsNone(get_categorized_expenses(cat_name=cat_scheme, 
+                                                    date_range = [date(year=1910, month=1, day=1), date(year=1920, month=1, day=1)], 
+                                                    username = self.params["user"], 
+                                                    pw = self.params["user_pw"],
+                                                    db_config = TEST_CONFIG_PATH)
+                                                    )
     
