@@ -402,12 +402,13 @@ class TestFinDB(unittest.TestCase):
         with self.assertRaises(psql_errors.UniqueViolation):
             _ = self.FinDB.categorize_transactions(categorized_trans=categorized_trans, categorization=categorization_scheme)
 
-        # If a category label isn't found, the row is skipped
+        # If a category label isn't found, reject the insert
         trans_ids.append(self.FinDB.execute_scalar(
             "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s) RETURNING id;", 
             (date(year=2020, month=9, day=1), Decimal('-330.89'), 'Vons', metadatum_id)))
         bad_categorization = {trans_ids[-1]: 'not a label'}
-        self.assertEqual(self.FinDB.categorize_transactions(categorized_trans=bad_categorization, categorization=categorization_scheme),0)
+        with self.assertRaises(ValueError):
+            _ = self.FinDB.categorize_transactions(categorized_trans=bad_categorization, categorization=categorization_scheme)
 
         # We can add categories under a different categorization
         categorization_scheme_new = "test_cat_trans_new"

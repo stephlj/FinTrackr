@@ -334,6 +334,21 @@ class FinDB(DBConn):
         """
 
         cat_scheme_id = self.get_categorization_id(scheme_name=categorization)
+        if cat_scheme_id is None:
+            msg = f"Categorization named {categorization} does not exist; cannot return uncategorized transactions for that scheme"
+            self._logger.error(msg)
+            raise ValueError(msg)
+
+        # check that all labels to be inserted exist already
+        all_labels = self.list_all_categories(categorization=categorization)
+        missing_labels = []
+        for c in categorized_trans.values():
+            if c not in all_labels:
+                missing_labels.append(c)
+        if len(missing_labels)>0:
+            msg = f"Category(/ies) {missing_labels} not in the db; add first. Nothing will be added to db at this time"
+            self._logger.error(msg)
+            raise ValueError(msg)
 
         q = """
             INSERT INTO transactions_categories_xref (transaction_id, category_id, categorization_id)
