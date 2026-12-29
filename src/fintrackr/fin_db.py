@@ -317,7 +317,8 @@ class FinDB(DBConn):
                 JOIN data_load_metadata AS m ON m.id = t.metadatum_id
                 JOIN data_sources AS s ON s.id = m.data_source_id
                 LEFT JOIN xc ON xc.transaction_id = t.id
-                WHERE xc.id IS NULL;
+                WHERE xc.id IS NULL
+                ORDER BY t.posted_date;
             """
 
         return self.execute_query(query=query, vals=(cat_id,))

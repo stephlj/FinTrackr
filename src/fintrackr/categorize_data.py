@@ -136,8 +136,8 @@ class Categorizer:
                     self._logger.error(msg)
                     raise ValueError(msg)
                 if not os.path.splitext(out_path)[1] == ".csv":
-                    out_path = os.path.splitext(out_path)[0] + ".csv"
                     self._logger.warning(f"Saving to {out_path}, with csv extension, rather than provided extension of {os.path.splitext(out_path)[1]}")
+                    out_path = os.path.splitext(out_path)[0] + ".csv"
                 # Create a list of dicts to write: Add column category_label for user to fill
                 for r in uncategorized:
                     r['category_label']=''
