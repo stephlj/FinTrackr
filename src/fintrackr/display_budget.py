@@ -5,9 +5,37 @@
 import argparse
 import datetime
 import yaml
+import logging
 
 from fintrackr.fin_db import FinDB
-from fintrackr.utils import CONFIG_PATH, date_format
+from fintrackr.utils import CONFIG_PATH, date_format, DEFAULT_LOGGING_FORMAT
+
+logger = logging.getLogger(__name__)
+
+def get_categorized_expenses() -> | None:
+    with open(CONFIG_PATH, "r") as config_file:
+        config = yaml.safe_load(config_file)
+        db_name = config["db"]["db_name"]
+
+    with FinDB(user=args.user,db_name=db_name, host=args.host) as dbconn:
+        all_accnts = dbconn.list_all_accnts()
+        total_trans = 0
+        for a in all_accnts:
+            total_trans += len(dbconn.get_transactions_in_date_range(accnt_name=a, date_range=[datetime.datetime.strptime(args.start_date, date_format).date(), 
+                                                                        datetime.datetime.strptime(args.end_date, date_format).date()]))
+        if total_trans>0:
+            expenses = dbconn.get_categorized(cat_scheme=args.categorization,
+                                            date_range = [datetime.datetime.strptime(args.start_date, date_format).date(), 
+                                                            datetime.datetime.strptime(args.end_date, date_format).date()])
+    if total_trans==0:
+        logger.info(f"No transactions logged in date range {args.start_date} to {args.end_date}")
+        return None
+    elif len(expenses)==0:
+        logger.info(f"No transactions are categorized in date range {args.start_date} to {args.end_date}")
+        return None
+    else:
+        logger.info(f"Calculating montly budget based on {len(expenses)} transactions that are categorized, out of {total_trans} in this date range")
+        return expenses
 
 def calc_monthly_avgs():
     pass
@@ -16,6 +44,7 @@ def display_report():
     pass
 
 if __name__ == "__main__":
+    logging.basicConfig(level="INFO", format=DEFAULT_LOGGING_FORMAT)
 
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",required=True, help="username")
@@ -26,15 +55,9 @@ if __name__ == "__main__":
 
     args=parser.parse_args()
 
-    with open(CONFIG_PATH, "r") as config_file:
-        config = yaml.safe_load(config_file)
-        db_name = config["db"]["db_name"]
-
-    with FinDB(user=args.user,db_name=db_name, host=args.host) as dbconn:
-        expenses = dbconn.get_categorized(cat_scheme=args.categorization,
-                                            date_range = [datetime.datetime.strptime(args.start_date, date_format).date(), 
-                                                            datetime.datetime.strptime(args.end_date, date_format).date()])
-
-    avgs = calc_monthly_avgs()
+    expenses = get_categorized_expenses()    
     
-    display_report(avgs)
+    if expenses is not None:
+        avgs = calc_monthly_avgs()
+        
+        display_report(avgs)
