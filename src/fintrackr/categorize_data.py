@@ -90,9 +90,9 @@ class Categorizer:
         out_path : str
             If model = manual: where to save a csv of uncategorized transactions, for user to categorize.
         manual_results : str
-            Path to a csv containing at least columns 'id' and 'category', where
-            'id' is the id of the transaction row in the db, and 'category' is the name
-            of the category (label).
+            Path to a csv containing at least columns 'id' and 'category_label', where
+            'id' is the id of the transaction row in the db, and 'category_label' is the name
+            of the category.
             If passed, the model parameter is ignored and the categories in this csv
             are logged in the db.
 

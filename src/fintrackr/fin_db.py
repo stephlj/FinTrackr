@@ -9,7 +9,6 @@ Copyright (c) 2025, 2026 Stephanie Johnson
 import psycopg
 import logging
 
-from psycopg import sql
 from typing import List
 from datetime import date
 
@@ -69,9 +68,10 @@ class FinDB(DBConn):
         # unpack the list of dicts into a list
         return [n['label'] for n in cats_list]
 
-    def get_category_props(self, label: str) -> dict[str]:
+    def get_category_props(self, label: str, categorization: str) -> List[dict[str,str]]:
         # Returns a dict of (frequency; other [if not null]) for a category with name label
-        return self.execute_query("SELECT frequency, other FROM categories WHERE label=%s;", (label,))
+        cat_id = self.get_categorization_id(scheme_name=categorization)
+        return self.execute_query("SELECT frequency, other FROM categories WHERE label=%s AND categorization_id=%s;", (label,cat_id))
     
     def add_balances_from_staging(self, accnt_name: str) -> int:
         # Insert balances that are in a staging table into the balances table of the db, under accnt_name.
@@ -270,22 +270,12 @@ class FinDB(DBConn):
             self._logger.error(msg)
             raise ValueError(msg)
 
-        # TODO is there a better way than all these if clauses
-        if frequency is None and other is None:
+        # TODO is there a better way than all these if clauses - yes see Claude review
+        if frequency is None:
             return self.execute_scalar(
-                        "INSERT INTO categories (label, categorization_id) VALUES (%s,%s) RETURNING id;",
-                        (label,categorization_scheme_id)
-                    )
-        elif frequency is None and other is not None:
-            return self.execute_scalar(
-                        "INSERT INTO categories (label, categorization_id, other) VALUES (%s,%s, %s) RETURNING id;",
+                        "INSERT INTO categories (label, categorization_id, other) VALUES (%s,%s,%s) RETURNING id;",
                         (label,categorization_scheme_id, other)
                     )
-        elif frequency is not None and other is None:
-            return self.execute_scalar(
-                    "INSERT INTO categories (label, frequency, categorization_id) VALUES (%s,%s,%s) RETURNING id;",
-                    (label,frequency,categorization_scheme_id)
-                )
         else:
             return self.execute_scalar(
                     "INSERT INTO categories (label, frequency, categorization_id, other) VALUES (%s,%s,%s,%s) RETURNING id;",
@@ -332,7 +322,7 @@ class FinDB(DBConn):
     #     """
     #     pass
     
-    def categorize_transactions(self, categorized_trans: dict, categorization: str)-> int:
+    def categorize_transactions(self, categorized_trans: dict[int, str], categorization: str)-> int:
         """
         Given a dict of {transaction_id: category_label}, associate each transacstion id with its category.
         Categories must already exist in the db (transactions too, but it's assumed this is run after get_uncategorized).

@@ -58,7 +58,7 @@ CREATE UNIQUE INDEX username_categorization_name_lower_key ON categorizations (u
 CREATE TABLE categories(
     id SERIAL PRIMARY KEY,
     label text NOT NULL, /* e.g. "groceries" */
-    frequency recurrance DEFAULT 'irregular',
+    frequency recurrance NOT NULL DEFAULT 'irregular',
     categorization_id integer NOT NULL REFERENCES categorizations(id),
     other text /* optional additional super-category (e.g. "discretionary") */
 );

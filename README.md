@@ -157,14 +157,14 @@ You'll be prompted for the password associated with `<username>`.
 
 Add a category to an existing scheme:
 ```
-python ./src/fintrackr/add_category.py --cat_scheme_name=<categorization_name> --category_name=<category_name> --user=<username> --freq=[<frequency>] --other=[<other>] host=[<server IP>]
+python ./src/fintrackr/add_category.py --cat-scheme-name=<categorization_name> --category-name=<category_name> --user=<username> [--freq=<frequency>] [--other=<other>] [--host=<server IP>]
 ```
 
 where:
 
-- `<cat_scheme_name>` is the name of the categorization scheme that this category belongs to. The categorization must already exist in the db.
+- `<cat-scheme-name>` is the name of the categorization scheme that this category belongs to. The categorization must already exist in the db.
 
-- `<category_name>`: name for this category (e.g. "food")
+- `<category-name>`: name for this category (e.g. "food")
 
 - `<username>` to connect to the db
 
@@ -178,15 +178,15 @@ You'll be prompted for the password associated with `<username>`.
 
 Categorize transactions: Can be done manually, via classical ML model or via small local LLM.
 ```
-python ./src/fintrackr/categorize.py --cat_scheme_name=<categorization_name> --user=<username> --model=[<model>] --results_path=[<path to csv>] host=[<server IP>]
+python ./src/fintrackr/categorize.py --cat-scheme-name=<categorization_name> --user=<username> [--model=<model>] [--save-path=<path to save csv of unlabeled>] [--save-path=<path to csv of manual labels>] [--host=<server IP>]
 ```
 
 where:
-- `cat_scheme_name` is name of the categorization scheme to add categories under
+- `cat-scheme-name` is name of the categorization scheme to add categories under
 - `user` to connect to the db
 - `model`: optional, how to categorize (manual, ML, LLM). Ignored if `results` is also passed
-- `save_path`: optional, path to save a csv for manual categorization. Will not overwrite if file exists already. Only used if `model` is 'manual' and `results_path` is not passed.
-- `results_path`: optional, path to a csv of manual categorizations
+- `save-path`: optional, path to save a csv for manual categorization. Will not overwrite if file exists already. Only used if `model` is 'manual' and `results-path` is not passed.
+- `results-path`: optional, path to a csv of manual categorizations
 - optional: `<server IP>`, if the db to connect to is not on the machine you're running the command on
 
 You'll be prompted for the password associated with `<username>`.

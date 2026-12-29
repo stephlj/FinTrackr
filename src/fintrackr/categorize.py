@@ -2,18 +2,12 @@
 #
 # Copyright (c) 2026 Stephanie Johnson
 
-import sys
-import logging
 import argparse
 
-from fintrackr.utils import DEFAULT_LOGGING_FORMAT
 from fintrackr.categorize_data import Categorizer
 
 if __name__ == "__main__":
-    logger = logging.getLogger(__name__)
-
-    logging.basicConfig(level="INFO", format=DEFAULT_LOGGING_FORMAT)
-
+    
     parser=argparse.ArgumentParser()
     parser.add_argument("--cat-scheme-name",required=True, help="name of the categorization scheme to add categories under")
     parser.add_argument("--user",required=True, help="username")

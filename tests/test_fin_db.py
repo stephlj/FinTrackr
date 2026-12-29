@@ -242,6 +242,8 @@ class TestFinDB(unittest.TestCase):
 
         # does-it-run test, with all parameters passed explicitly
         _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label=label, frequency=frequency, other=other)
+        self.assertEqual(self.FinDB.execute_scalar("SELECT frequency FROM categories WHERE label=%s;",(label,)),frequency)
+        self.assertEqual(self.FinDB.execute_scalar("SELECT other FROM categories WHERE label=%s;",(label,)),other)
 
         # Check case insensitivity of label uniqueness
         with self.assertRaises(psql_errors.UniqueViolation):
@@ -249,15 +251,18 @@ class TestFinDB(unittest.TestCase):
 
         # Check we get the frequency default (frequency not passed)
         cat_id = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label="food", other=other)
-        cat_recurr = self.FinDB.execute_scalar("SELECT frequency FROM categories WHERE id=%s;", (cat_id,))
-        self.assertEqual(cat_recurr,'irregular')
+        self.assertEqual(self.FinDB.execute_scalar("SELECT frequency FROM categories WHERE id=%s;", (cat_id,)),'irregular')
 
         # Check other is optional:
-        _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label="gas", frequency='annual')
+        new_label = 'gas'
+        _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name, label=new_label, frequency='annual')
+        self.assertIsNone(self.FinDB.execute_scalar("SELECT other FROM categories WHERE label=%s;",(new_label,)))
 
         # Check both frequency and other are optional:
-        _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name,label="car maintenance")
-
+        new_label2 = 'car maintenance'
+        _ = self.FinDB.add_category(categorization_scheme=cat_scheme_name,label=new_label2)
+        self.assertIsNone(self.FinDB.execute_scalar("SELECT other FROM categories WHERE label=%s;",(new_label2,)))
+        self.assertEqual(self.FinDB.execute_scalar("SELECT frequency FROM categories WHERE label=%s;", (new_label2,)),'irregular')
     
     def test_get_uncategorized(self):
         # get_uncategorized is mostly just SQL, no logic to test, but this test
