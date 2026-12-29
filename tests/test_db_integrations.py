@@ -42,6 +42,55 @@ class TestDBIntegrations(unittest.TestCase):
         # Set this here since multiple tests use it
         cls.dl = DataLoader(user=cls.params["user"], pw=cls.params["user_pw"], db_config=TEST_CONFIG_PATH)
 
+        # Add some transactions for the tests that don't load data but rather act on existing data
+        cls.accnt = "plot_and_cat"
+        cls.accnt2 = 'test_cat'
+        
+        with FinDB(user=cls.params["user"], pw=cls.params["user_pw"], db_name=cls.params["test_db_name"]) as db_conn:
+            accnt_id = db_conn.add_data_source(source_name=cls.accnt)
+            accnt_id2 = db_conn.add_data_source(source_name=cls.accnt2)
+            # add a balance as a reference point
+            db_conn.execute_action(
+                "INSERT INTO balances (accnt_id, balance_date, amount) VALUES (%s,%s,%s);", 
+                (accnt_id, date(year=2008, month=8, day=8), Decimal('8888.88'))
+            ) 
+            # add a couple transactions
+            metadatum_id = db_conn.execute_scalar(
+                "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+                (
+                    date(year=2008, month=11, day=1),
+                    cls.params["user"],
+                    "transactions_file.csv",
+                    "zb7816bf8f01cfea414140de5dae2224b00361a396179a9cb410ff61f20015bz",
+                    accnt_id
+                )
+            )
+            db_conn.execute_action(
+                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+                (date(year=2008, month=8, day=8), Decimal('-50.00'), 'Safeway', metadatum_id))
+            db_conn.execute_action(
+                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+                (date(year=2008, month=8, day=9), Decimal('-400.00'), 'Rent', metadatum_id))
+            db_conn.execute_action(
+                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+                (date(year=2008, month=9, day=9), Decimal('-55.00'), 'Safeway', metadatum_id))
+            metadatum_id2 = db_conn.execute_scalar(
+                "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
+                (
+                    date(year=2020, month=1, day=1),
+                    cls.params["user"],
+                    "trans_file2.csv",
+                    "zf7816bf8f01cfae414140de5dae2224b00361a396179a9cb410ff61f20015fz",
+                    accnt_id2
+                )
+            )
+            db_conn.execute_action(
+                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+                (date(year=2019, month=12, day=4), Decimal('-24.20'), 'YourLocalShell', metadatum_id2))
+            db_conn.execute_action(
+                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
+                (date(year=2019, month=12, day=19), Decimal('-150.00'), 'WheelWorks', metadatum_id2))
+
     @classmethod
     def tearDownClass(cls):
         # Close the connection, then delete the testing db and users
@@ -306,40 +355,9 @@ class TestDBIntegrations(unittest.TestCase):
             _ = self.dl.add_transactions_from_csv(path_to_csv=path_to_bad_csv, account_name=bad_accnt_name, config_path=TEST_CONFIG_PATH)
 
     def test_plot_accnt_balances(self):
-        # Add some data for this test, to keep it independent
-        accnt = "plot_me"
-
-        with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
-            accnt_id = db_conn.add_data_source(source_name=accnt)
-            # add a balance as a reference point
-            db_conn.execute_action(
-                "INSERT INTO balances (accnt_id, balance_date, amount) VALUES (%s,%s,%s);", 
-                (accnt_id, date(year=2008, month=8, day=8), Decimal('8888.88'))
-            ) 
-            # add a couple transactions
-            metadatum_id = db_conn.execute_scalar(
-                "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
-                (
-                    date(year=2008, month=11, day=1),
-                    self.params["user"],
-                    "transactions_file.csv",
-                    "zb7816bf8f01cfea414140de5dae2224b00361a396179a9cb410ff61f20015bz",
-                    accnt_id
-                )
-            )
-            db_conn.execute_action(
-                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-                (date(year=2008, month=8, day=8), Decimal('-50.00'), 'Safeway', metadatum_id))
-            db_conn.execute_action(
-                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-                (date(year=2008, month=8, day=9), Decimal('-400.00'), 'Rent', metadatum_id))
-            db_conn.execute_action(
-                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-                (date(year=2008, month=9, day=9), Decimal('-55.00'), 'Safeway', metadatum_id))
-
-        # A does-it-run test:
+        # A does-it-run against a real (testing) db test:
         plot_accnt_balances(
-            accnt_name = accnt, 
+            accnt_name = self.accnt, 
             date_range = [date(year=2008, month=7, day=1), date(year=2008, month=11, day=1)], 
             username = self.params["user"], 
             pw = self.params["user_pw"],
@@ -348,54 +366,13 @@ class TestDBIntegrations(unittest.TestCase):
 
     def test_categorize(self):
         # Implicit tests of categorize.add_categorization, categorize.add_category for setup
-        # Add independent testing data to the db:
-
-        # Test we get a saved csv for manual categorization
         # This is the only test that uses Categorizer so we open a new connection each time
         # (unlike DataLoader)
-        accnt1 = 'test_cat_accnt1'
-        accnt2 = 'test_cat_accnt2'
+
+        # Test we get a saved csv for manual categorization
         cat_scheme_name = "categorize_me"
         with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
             Cat.add_categorization(categorization_name=cat_scheme_name)
-
-        with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
-            accnt_id1 = db_conn.add_data_source(source_name=accnt1)
-            accnt_id2 = db_conn.add_data_source(source_name=accnt2)
-
-            metadatum_id1 = db_conn.execute_scalar(
-                "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
-                (
-                    date(year=2020, month=1, day=1),
-                    self.params["user"],
-                    "trans_file1.csv",
-                    "zf7816bf8f01cfea414140de5dae2224b00361a396179a9cb410ff61f20015fz",
-                    accnt_id1
-                )
-            )
-            db_conn.execute_action(
-                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-                (date(year=2019, month=12, day=8), Decimal('-74.20'), 'Albertsons', metadatum_id1))
-            db_conn.execute_action(
-                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-                (date(year=2019, month=12, day=20), Decimal('-400.00'), 'GardenCenter', metadatum_id1))
-
-            metadatum_id2 = db_conn.execute_scalar(
-                "INSERT INTO data_load_metadata (date_added, username, source, source_hash, data_source_id) VALUES (%s,%s,%s,%s,%s) RETURNING id;",
-                (
-                    date(year=2020, month=1, day=1),
-                    self.params["user"],
-                    "trans_file2.csv",
-                    "zf7816bf8f01cfae414140de5dae2224b00361a396179a9cb410ff61f20015fz",
-                    accnt_id2
-                )
-            )
-            db_conn.execute_action(
-                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-                (date(year=2019, month=12, day=4), Decimal('-24.20'), 'YourLocalShell', metadatum_id2))
-            db_conn.execute_action(
-                "INSERT INTO transactions (posted_date, amount, description, metadatum_id) VALUES (%s,%s,%s,%s);", 
-                (date(year=2019, month=12, day=19), Decimal('-150.00'), 'WheelWorks', metadatum_id2))
         
         csv_out = os.path.join(TEST_DATA_PATH, 'test_manual_categorization_out.csv')
         self.addCleanup(os.remove, csv_out)
@@ -405,13 +382,13 @@ class TestDBIntegrations(unittest.TestCase):
         self.assertTrue(os.path.isfile(csv_out))
         rows = read_csv_rows(path=csv_out)
         # This may include any additional rows from other tests, so just check the ones we entered in this test
-        self.assertTrue(len(rows[0])==6, "Categorizer did not save a csv with the correct number of rows")
+        self.assertTrue(len(rows[0])==6, "Categorizer did not save a csv with the correct number of columns")
         self.assertEqual(rows[0][-1],'category_label', "Categorizer should have added a column for user to add category")
         self.assertEqual(rows[1][-1],'', "Categorizer should have added a blank column at the end of every row")
         for r in rows:
             if r[4]=='YourLocalShell':
                 self.assertEqual(r[3],'-24.20')
-                self.assertEqual(r[1],'test_cat_accnt2')
+                self.assertEqual(r[1],self.accnt2)
 
         # Test we can upload manually categorized transactions
         # First add categories:
@@ -427,8 +404,8 @@ class TestDBIntegrations(unittest.TestCase):
         cols = ['id','posted_date','amount','description']
         col_str = ", ".join(cols)
         with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
-            rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('Albertsons',)))
-            rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('GardenCenter',)))
+            rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s AND amount=%s;", ('Safeway',Decimal('-55.00'))))
+            rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('Rent',)))
             rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('YourLocalShell',)))
             rows_out.append(db_conn.execute_query(f"SELECT {col_str} FROM transactions WHERE description=%s;", ('WheelWorks',)))
         cols.append('category_label')
