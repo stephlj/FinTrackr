@@ -71,5 +71,6 @@ CREATE TABLE transactions_categories_xref(
     id SERIAL PRIMARY KEY,
     transaction_id integer NOT NULL REFERENCES transactions(id),
     category_id integer NOT NULL REFERENCES categories(id),
-    UNIQUE (transaction_id, category_id) /* each transaction can have one category, per categorization scheme */
+    categorization_id integer NOT NULL REFERENCES categorizations(id),
+    UNIQUE (transaction_id, categorization_id) /* each transaction can have one category, per categorization scheme */
 );

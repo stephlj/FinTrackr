@@ -322,8 +322,8 @@ class TestFinDB(unittest.TestCase):
             ("groceries",cat_id)
         )
         _ = self.FinDB.execute_action(
-            "INSERT INTO transactions_categories_xref (transaction_id, category_id) VALUES (%s,%s);",
-            (trans_id, this_cat_id)
+            "INSERT INTO transactions_categories_xref (transaction_id, category_id, categorization_id) VALUES (%s,%s,%s);",
+            (trans_id, this_cat_id, cat_id)
         )
         new_uncat_dict_list = self.FinDB.get_uncategorized(categorization=cat_scheme_name)
         new_uncat_dict_list_pruned = [u for u in new_uncat_dict_list if u['account_name']==accnt_name or u['account_name']==accnt_name2]
@@ -383,11 +383,14 @@ class TestFinDB(unittest.TestCase):
                 SELECT label FROM categories AS c 
                 JOIN transactions_categories_xref AS x
                     ON x.category_id = c.id
+                JOIN categorizations AS z
+                    ON z.id = c.categorization_id
                 JOIN transactions AS t
                     ON t.id = x.transaction_id
-                WHERE t.id=%s;
+                WHERE t.id=%s
+                AND z.categorization_name=%s;
             """
-        check_label = self.FinDB.execute_query(check_cat_query, (trans_ids[2],))
+        check_label = self.FinDB.execute_query(check_cat_query, (trans_ids[2],categorization_scheme))
         self.assertEqual(check_label[0]['label'],'transportation')
 
         # We can't add the same rows to the xref table again
@@ -410,3 +413,8 @@ class TestFinDB(unittest.TestCase):
         
         rows_added = self.FinDB.categorize_transactions(categorized_trans=categorized_trans, categorization=categorization_scheme_new)
         self.assertEqual(rows_added,4)
+
+        # Enforce one category per transaction, per categorization scheme
+        recatgorize = {trans_ids[0]: 'eating out'}
+        with self.assertRaises(psql_errors.UniqueViolation):
+            _ = self.FinDB.categorize_transactions(categorized_trans=recatgorize, categorization=categorization_scheme)

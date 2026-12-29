@@ -342,8 +342,8 @@ class FinDB(DBConn):
         cat_scheme_id = self.get_categorization_id(scheme_name=categorization)
 
         q = """
-            INSERT INTO transactions_categories_xref (transaction_id, category_id)
-            SELECT v.trans_id, c.id 
+            INSERT INTO transactions_categories_xref (transaction_id, category_id, categorization_id)
+            SELECT v.trans_id, c.id, c.categorization_id
             FROM UNNEST(%s::int[], %s::text[]) AS v(trans_id, label)
             JOIN categories AS c ON LOWER(c.label) = LOWER(v.label)
                 WHERE c.categorization_id = %s
