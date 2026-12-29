@@ -123,7 +123,7 @@ class Categorizer:
                     # TODO some testing/handling around this cast to int
                     labels_dict[int(r[id_idx])] = r[cat_idx]
             num_categorized = self.conn.categorize_transactions(categorized_trans=labels_dict, categorization=categorization_scheme)
-            self._logger.info(f"Added categories for {num_categorized} transactions in the db, out of {len(rows)} passed in file {manual_results}")
+            self._logger.info(f"Added categories for {num_categorized} transactions in the db, out of {len(rows)-1} passed in file {manual_results}")
             
         else:
             # First get any uncategorized transactions
