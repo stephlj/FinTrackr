@@ -12,18 +12,6 @@ from fintrackr.categorize_data import Categorizer
 if __name__ == "__main__":
     logger = logging.getLogger(__name__)
 
-    if len(sys.argv) not in (4,5,6,7):
-        msg = f"""
-            add_category takes 3 input args, plus 3 optional ones: 
-            (1) name of categorization to add this category to; 
-            (2) category name;
-            (3) db username;
-            (4) optional: category frequency (default: irregular);
-            (5) optional: other (additional label);
-            (6) optional: IP address of the machine the db is on (default: this machine)
-        """
-        raise TypeError(msg)
-
     logging.basicConfig(level="INFO", format=DEFAULT_LOGGING_FORMAT)
 
     parser=argparse.ArgumentParser()

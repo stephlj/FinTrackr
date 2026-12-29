@@ -12,18 +12,6 @@ from fintrackr.categorize_data import Categorizer
 if __name__ == "__main__":
     logger = logging.getLogger(__name__)
 
-    if len(sys.argv) not in (3,4,5,6,7):
-        msg = f"""
-            add_category takes 2 input args, plus 3 optional ones: 
-            (1) name of categorization to add categories to transactions for; 
-            (2) db username;
-            (3) optional: how to categorize (manual, ML, LLM) - no need to pass if passing a path to manual categorizations
-            (4) optional: path to save a csv for manual categorization;
-            (5) optional: path to completed manual categorizations;
-            (6) optional: IP address of the machine the db is on (default: this machine)
-        """
-        raise TypeError(msg)
-
     logging.basicConfig(level="INFO", format=DEFAULT_LOGGING_FORMAT)
 
     parser=argparse.ArgumentParser()
