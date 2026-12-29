@@ -435,5 +435,19 @@ class TestDBIntegrations(unittest.TestCase):
             new_category = db_conn.execute_scalar(q, ('YourLocalShell',))
         self.assertEqual(new_category, 'gas')
 
+        # Now add any missing categorizations and then check we don't do anything if asked to categorize uncategorized transactions
+        with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
+            uncategorized = db_conn.get_uncategorized(categorization=cat_scheme_name)
+            # doesn't matter what they get categorized as
+            if len(uncategorized)>0:
+                for u in uncategorized:
+                    db_conn.categorize_transactions(categorized_trans={u['id']:cat_labels[0]}, categorization=cat_scheme_name)
+            
+        csv_out = os.path.join(TEST_DATA_PATH, 'test_manual_categorization_no_out.csv')
+
+        with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
+            Cat.categorize(categorization_scheme=cat_scheme_name, model='manual', out_path=csv_out)
+        self.assertFalse(os.path.isfile(csv_out))
+
         # TODO add testing coverage for malformed input file
     

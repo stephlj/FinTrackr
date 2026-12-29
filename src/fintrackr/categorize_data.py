@@ -126,6 +126,9 @@ class Categorizer:
         else:
             # First get any uncategorized transactions
             uncategorized = self.conn.get_uncategorized(categorization=categorization_scheme)
+            if len(uncategorized)==0:
+                self._logger.info("All transactions are categorized already")
+                return
 
             if model=='manual':
                 if os.path.isfile(out_path):
