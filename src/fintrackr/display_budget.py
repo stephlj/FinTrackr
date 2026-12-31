@@ -78,6 +78,7 @@ def get_categorized_trans(cat_name: str,
         expenses_df['day'] = expenses_df['posted_date'].dt.day
 
         # TODO do I need to convert null 'others' to something more amenable?
+        # In the df it comes out as None
         
         return expenses_df
 
