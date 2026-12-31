@@ -486,9 +486,9 @@ class TestFinDB(unittest.TestCase):
         all_categorized = self.FinDB.get_categorized(categorization=categorization_scheme, 
                                                      date_range=[date(year=2026,month=1,day=1),date(year=2027,month=1,day=1)])
         self.assertEqual(len(all_categorized), 3) # should not get the one from the other scheme!
-        all_categorized.sort(key=lambda t: t.posted_date)
-        self.assertEqual(all_categorized[0].amount, Decimal('-2501.21'))
-        self.assertEqual(all_categorized[0].description, cat_labels[0])
+        all_categorized = sorted(all_categorized, key=lambda d: d['posted_date'])
+        self.assertEqual(all_categorized[0]['amount'], Decimal('-2501.21'))
+        self.assertEqual(all_categorized[0]['label'], cat_labels[0])
 
         # get only some transactions by date
         all_categorized = self.FinDB.get_categorized(categorization=categorization_scheme, 

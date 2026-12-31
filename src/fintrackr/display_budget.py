@@ -85,6 +85,8 @@ def calc_monthly_avgs(cat_trans: pd.DataFrame)->dict:
     pass
 
 def display_report(avgs: dict)->None:
+    # TODO I decided to implemenet this with a lot of hard-coding for exactly what I want.
+    # Should this be generalizable in some way?
     pass
 
 if __name__ == "__main__":
