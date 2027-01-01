@@ -322,10 +322,16 @@ class FinDB(DBConn):
     #     """
     #     pass
 
-    def get_monthly_avgs(self, categorization: str, date_range: List[date]) -> List[dict]:
+    def get_monthly_avgs(self, categorization: str, date_range: List[date]) -> dict[List[dict]]:
         """
-        Return a list of dicts, one dict per row from the db, of transactions joined with their category info per the 
-        categorization scheme input arg.
+        Returns, based on transactions from all accounts categorized by scheme 'categorization' and between dates in date rnage,
+        a dict of lists of dicts. The outer dicts have keys corresponding to the recurrances defined in the db schema;
+        the inner dict keys are: category_label,category_other,month,avg
+        So avgs['irregular'] might look like:
+            ['label':'groceries',other:'essential',month:2026-01,'avg':-201.23],
+            ['label':'groceries',other:'essential',month:2026-02,'avg':-211.13],
+            ['label':'salary',other:None,month:2026-01,'avg':5000.00]
+        All amounts are avg per month (so for 'annual' this is a one-transaction-per-year amount divided by 12.)
         """
         cat_scheme_id = self.get_categorization_id(scheme_name=categorization)
         if cat_scheme_id is None:
@@ -345,19 +351,77 @@ class FinDB(DBConn):
             raise TypeError(log_msg)
         
         date_range.sort()
-
-        trans_query = f"""
-            SELECT t.posted_date, t.amount, c.label, c.frequency, c.other
+    
+        # TODO remove the special casing and code duplication here
+        annual_avgs_q = """
+            SELECT 
+                c.label,
+                c.other,
+                DATE_TRUNC('year', t.posted_date)::date AS year,
+                t.amount / 12 AS avg
             FROM transactions AS t
             JOIN transactions_categories_xref AS x ON x.transaction_id = t.id
             JOIN categorizations AS s ON s.id = x.categorization_id
             JOIN categories AS c ON c.id = x.category_id
             WHERE t.posted_date BETWEEN %s AND %s
-            AND s.categorization_name=%s;
+            AND s.categorization_name=%s
+            AND c.frequency='annual'
+            GROUP BY 
+                c.label, 
+                DATE_TRUNC('year', t.posted_date)
+            ORDER BY 
+                c.label, 
+                year;
         """
-
-        return self.execute_query(query=trans_query, vals=(date_range[0],date_range[1],categorization))
-            
+        annual_avgs = self.execute_query(query=annual_avgs_q, vals=(date_range[0],date_range[1],categorization))
+        
+        # TODO these should all be the same per month - check and warn if not?
+        # Here we avg anyway just in case some were mis-labeled
+        monthly_avgs_q = """
+            SELECT 
+                c.label,
+                c.other,
+                DATE_TRUNC('month', t.posted_date)::date AS month,
+                ROUND(AVG(t.amount), 2) AS avg
+            FROM transactions AS t
+            JOIN transactions_categories_xref AS x ON x.transaction_id = t.id
+            JOIN categorizations AS s ON s.id = x.categorization_id
+            JOIN categories AS c ON c.id = x.category_id
+            WHERE t.posted_date BETWEEN %s AND %s
+            AND s.categorization_name=%s
+            AND c.frequency='monthly'
+            GROUP BY 
+                c.label, 
+                DATE_TRUNC('month', t.posted_date)
+            ORDER BY 
+                c.label, 
+                month;
+        """
+        monthly_avgs = self.execute_query(query=monthly_avgs_q, vals=(date_range[0],date_range[1],categorization))
+        
+        irregular_avgs_q = """
+            SELECT 
+                c.label,
+                c.other,
+                DATE_TRUNC('month', t.posted_date)::date AS month,
+                ROUND(AVG(t.amount), 2) AS avg
+            FROM transactions AS t
+            JOIN transactions_categories_xref AS x ON x.transaction_id = t.id
+            JOIN categorizations AS s ON s.id = x.categorization_id
+            JOIN categories AS c ON c.id = x.category_id
+            WHERE t.posted_date BETWEEN %s AND %s
+            AND s.categorization_name=%s
+            AND c.frequency='irregular'
+            GROUP BY 
+                c.label, 
+                DATE_TRUNC('month', t.posted_date)
+            ORDER BY 
+                c.label, 
+                month;
+        """
+        irregular_avgs = self.execute_query(query=irregular_avgs_q, vals=(date_range[0],date_range[1],categorization))
+        
+        return {'annual':annual_avgs, 'montly':monthly_avgs,'irregular':irregular_avgs}
     
     def categorize_transactions(self, categorized_trans: dict[int, str], categorization: str)-> int:
         """
