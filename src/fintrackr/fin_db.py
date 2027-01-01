@@ -322,7 +322,7 @@ class FinDB(DBConn):
     #     """
     #     pass
 
-    def get_categorized(self, categorization: str, date_range: List[date]) -> List[dict]:
+    def get_monthly_avgs(self, categorization: str, date_range: List[date]) -> List[dict]:
         """
         Return a list of dicts, one dict per row from the db, of transactions joined with their category info per the 
         categorization scheme input arg.

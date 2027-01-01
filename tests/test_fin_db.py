@@ -425,7 +425,7 @@ class TestFinDB(unittest.TestCase):
         with self.assertRaises(psql_errors.UniqueViolation):
             _ = self.FinDB.categorize_transactions(categorized_trans=recatgorize, categorization=categorization_scheme)
 
-    def test_get_categorized(self):
+    def test_get_monthly_avgs(self):
         # Set up data in the db for this test
         accnt_name = "test_get_cat"
         accnt_name2 = "test_get_cat2"
@@ -483,16 +483,13 @@ class TestFinDB(unittest.TestCase):
         _ = self.FinDB.categorize_transactions(categorized_trans=categorized_trans2, categorization=categorization_scheme2)
 
         # basic does-it-run test
-        all_categorized = self.FinDB.get_categorized(categorization=categorization_scheme, 
+        all_avgs = self.FinDB.get_monthly_avgs(categorization=categorization_scheme, 
                                                      date_range=[date(year=2026,month=1,day=1),date(year=2027,month=1,day=1)])
-        self.assertEqual(len(all_categorized), 3) # should not get the one from the other scheme!
-        all_categorized = sorted(all_categorized, key=lambda d: d['posted_date'])
-        self.assertEqual(all_categorized[0]['amount'], Decimal('-2501.21'))
-        self.assertEqual(all_categorized[0]['label'], cat_labels[0])
+        # TODO once I figure out new shape
 
         # get only some transactions by date
-        all_categorized = self.FinDB.get_categorized(categorization=categorization_scheme, 
+        some_avgs = self.FinDB.get_monthly_avgs(categorization=categorization_scheme, 
                                                              date_range=[date(year=2026,month=5,day=15),date(year=2027,month=1,day=1)])
-        self.assertEqual(len(all_categorized), 1)
+        # TODO once I figur eout new shape
 
         

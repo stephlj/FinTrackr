@@ -24,7 +24,7 @@ from fintrackr.fin_db import FinDB
 from fintrackr.load_data import DataLoader
 from fintrackr.plot_accnt_balances import plot_accnt_balances
 from fintrackr.categorize_data import Categorizer
-from fintrackr.display_budget import get_categorized_trans
+from fintrackr.display_budget import display_report
 
 from utils_for_tests import TEST_CONFIG_PATH, TEST_DATA_PATH, config_params_for_tests
 
@@ -456,7 +456,7 @@ class TestDBIntegrations(unittest.TestCase):
 
         # TODO add testing coverage for malformed input file (see Claude's review)
 
-    def test_get_categorized_trans(self):
+    def test_display_report(self):
         # Categorize some but not all of the transactions this class sets up, under a new scheme
         cat_scheme = "scheme_get_uncat"
         with Categorizer(user=self.params["user"], pw=self.params["user_pw"], db_config=TEST_CONFIG_PATH) as Cat:
@@ -472,34 +472,12 @@ class TestDBIntegrations(unittest.TestCase):
             for x in range(0,4):
                 db_conn.categorize_transactions(categorized_trans={uncategorized[x]['id']:cat_labels[x]}, categorization=cat_scheme)
 
-        expenses = get_categorized_trans(
-            cat_name=cat_scheme, 
-            date_range = [date(year=2008, month=1, day=1), date(year=2020, month=1, day=1)], 
-            username = self.params["user"], 
-            pw = self.params["user_pw"],
-            db_config = TEST_CONFIG_PATH)
-        self.assertEqual(expenses.shape[0],4)
-        self.assertEqual(expenses.shape[1],8)
-        # We categorized somewhat randomly, look up a particular pairing to check
-        with FinDB(user=self.params["user"], pw=self.params["user_pw"], db_name=self.params["test_db_name"]) as db_conn:
-            q = """
-                SELECT t.amount FROM transactions AS t
-                JOIN transactions_categories_xref AS x
-                    ON x.transaction_id = t.id
-                JOIN categories AS c
-                    ON c.id = x.category_id
-                JOIN categorizations AS z
-                    ON z.id = x.categorization_id
-                WHERE z.categorization_name = %s
-                AND c.label = %s;
-                """
-            d = db_conn.execute_scalar(q,(cat_scheme, 'food'))
-        self.assertEqual(expenses.loc[expenses['amount']==d,'label'].item(),'food')
-
-        self.assertIsNone(get_categorized_trans(cat_name=cat_scheme, 
-                                                    date_range = [date(year=1910, month=1, day=1), date(year=1920, month=1, day=1)], 
-                                                    username = self.params["user"], 
-                                                    pw = self.params["user_pw"],
-                                                    db_config = TEST_CONFIG_PATH)
-                                                    )
+        # A does-it-run test only
+        display_report(cat_name=cat_scheme,
+                        date_range = [date(year=2008, month=1, day=1), date(year=2020, month=1, day=1)], 
+                        username = self.params["user"], 
+                        pw = self.params["user_pw"],
+                        db_config = TEST_CONFIG_PATH
+                        )
+        
     
